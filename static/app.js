@@ -1,68 +1,86 @@
 /* ==========================================================================
-   CriptoFaro Web Edition — Frontend Vanilla JS (Gráfico 7d, Filtros, Comparador, PWA, Faro)
+   CriptoFaro — Frontend Vanilla JS
+   Mercado Top 50, Semáforo de Riesgo, Lector de Noticias + Análisis Técnico,
+   Alertas Cripto/Política, Comparador, Tema Claro/Oscuro y Asistente Faro
    ========================================================================== */
 
 (() => {
   "use strict";
 
+  const THEME_STORAGE_KEY = "criptofaro_theme_v1";
   const PROFILE_STORAGE_KEY = "criptofaro_personal_profile_v1";
-
-  const COIN_QUICK_QUESTIONS = [
-    "Explícame esta moneda como si tuviera 12 años",
-    "¿Por qué tiene este color en el semáforo?",
-    "¿Qué significa su movimiento de los últimos 30 días?",
-    "¿Qué debo revisar antes de arriesgar dinero aquí?",
-  ];
-
-  const GENERAL_QUICK_QUESTIONS = [
-    "¿Cómo evito caer en estafas?",
-    "¿Por qué los proyectos nuevos son tan riesgosos?",
-    "¿Qué significa cada color del semáforo?",
-    "Diccionario rápido sin palabras raras",
-  ];
-
-  const TOOLTIP_TITLES = {
-    ranking: "Ranking de mercado",
-    capitalizacion: "Capitalización",
-    variacion_24h: "Variación en 24 horas",
-    variacion_30d: "Variación en 30 días",
-    liquidez: "Liquidez diaria",
-    ath: "Máximo histórico (ATH)",
-    grafico_7d: "Gráfico de los últimos 7 días",
-  };
-
-  const DEFAULT_TOOLTIPS = {
-    ranking:
-      "Posición de la moneda según su valor total en el mercado (capitalización). Mientras más cerca del #1, más grande y consolidado suele ser el proyecto.",
-    variacion_24h:
-      "Cuánto subió o bajó el precio en las últimas 24 horas. Refleja la volatilidad diaria, es decir, qué tan bruscos son sus cambios.",
-    variacion_30d:
-      "Cambio acumulado del precio durante los últimos 30 días. Ayuda a ver si viene estable o atravesando altibajos fuertes.",
-    liquidez:
-      "Relación entre el dinero movido en 24h y el tamaño total de la moneda. Si es baja, mover dinero puede alterar mucho el precio.",
-    ath:
-      "ATH significa 'máximo histórico': el precio más alto que alcanzó esta moneda en toda su historia y qué tanto ha caído desde ese pico.",
-    grafico_7d:
-      "Muestra cómo se movió el precio real durante los últimos 7 días. Sirve para ver el ritmo reciente, pero el pasado nunca asegura lo que pasará mañana.",
-  };
-
   const NOTIF_PREFS_KEY = "criptofaro_notif_prefs_v1";
   const NOTIF_READ_KEY = "criptofaro_notif_read_v1";
   const NOTIF_PUSHED_KEY = "criptofaro_notif_pushed_v1";
 
+  const COIN_QUICK_QUESTIONS = [
+    "Resumen ejecutivo de este activo",
+    "Desglose del índice de riesgo",
+    "Lectura de tendencia a 30 días",
+    "Factores clave antes de exponerse",
+  ];
+
+  const GENERAL_QUICK_QUESTIONS = [
+    "Impacto político y macro en cripto",
+    "Metodología del semáforo de riesgo",
+    "Seguridad y verificación de activos",
+    "Glosario de métricas financieras",
+  ];
+
+  const TOOLTIP_TITLES = {
+    ranking: "Ranking de capitalización",
+    capitalizacion: "Capitalización de mercado",
+    variacion_24h: "Variación 24 horas",
+    variacion_30d: "Variación 30 días",
+    liquidez: "Liquidez diaria (Vol/Cap)",
+    ath: "Máximo histórico (ATH)",
+    grafico_7d: "Serie de precio a 7 días",
+  };
+
+  const DEFAULT_TOOLTIPS = {
+    ranking:
+      "Posición relativa según la capitalización total del activo. Los activos del Top 30 concentran mayor liquidez y profundidad institucional.",
+    variacion_24h:
+      "Variación porcentual del precio en las últimas 24 horas. Refleja la volatilidad intradía reciente.",
+    variacion_30d:
+      "Variación acumulada en los últimos 30 días. Permite evaluar la dirección y amplitud de la tendencia mensual.",
+    liquidez:
+      "Cociente entre el volumen negociado en 24h y la capitalización total. Por debajo de 1% aumenta el riesgo de deslizamiento en el precio.",
+    ath:
+      "All-Time High: cotización máxima histórica registrada y retroceso porcentual acumulado (drawdown) desde ese nivel.",
+    grafico_7d:
+      "Evolución real de precios en los últimos 7 días con rango mínimo (soporte semanal) y máximo (resistencia semanal).",
+  };
+
   const state = {
+    theme: "dark",
     activeTab: "semaforo",
     currentCoinAnalysis: null,
     lastRequestedCoinId: null,
+
+    // Top 50 mercado
+    marketLoaded: false,
+    marketCoins: [],
+    marketRiskFilter: "ALL",
+    marketSearchQuery: "",
+    marketSort: "rank_asc",
+
+    // Radar tendencias
     trendingLoaded: false,
     trendingCoins: [],
     radarFilter: "ALL",
     radarSort: "trending",
+
+    // Noticias & Lector completo
     newsLoaded: false,
     newsItems: [],
     newsCounts: { todas: 0, cripto: 0, politica: 0, evento: 0, alto_impacto: 0 },
     newsCategory: "todas",
     newsSearchQuery: "",
+    currentArticle: null,
+    articleModalOpen: false,
+
+    // Notificaciones y eventos
     eventsList: [],
     notifOpen: false,
     notifPrefs: {
@@ -74,10 +92,16 @@
     readNotifIds: [],
     pushedNotifIds: [],
     toastTimer: null,
+
+    // Comparador
     compareLoadedOnce: false,
+
+    // Buscador
     searchTimer: null,
     searchResults: [],
     searchHighlightIdx: -1,
+
+    // Perfil & Faro
     profile: null,
     quizAnswers: {
       experiencia: null,
@@ -94,6 +118,11 @@
   };
 
   const els = {
+    metaThemeColor: document.getElementById("meta-theme-color"),
+    btnThemeToggle: document.getElementById("btn-theme-toggle"),
+    iconSun: document.getElementById("icon-sun"),
+    iconMoon: document.getElementById("icon-moon"),
+
     tabBtnSemaforo: document.getElementById("tab-btn-semaforo"),
     tabBtnTendencias: document.getElementById("tab-btn-tendencias"),
     tabBtnNoticias: document.getElementById("tab-btn-noticias"),
@@ -102,6 +131,7 @@
     panelTendencias: document.getElementById("panel-tendencias"),
     panelNoticias: document.getElementById("panel-noticias"),
     panelComparar: document.getElementById("panel-comparar"),
+
     btnNotifications: document.getElementById("btn-notifications"),
     notifBadge: document.getElementById("notif-badge"),
     btnInstallPwa: document.getElementById("btn-install-pwa"),
@@ -122,6 +152,7 @@
     analysisRetryBtn: document.getElementById("analysis-retry-btn"),
     analysisLoading: document.getElementById("analysis-loading"),
     analysisResult: document.getElementById("analysis-result"),
+    btnCloseAnalysis: document.getElementById("btn-close-analysis"),
 
     resCoinImg: document.getElementById("res-coin-img"),
     resCoinName: document.getElementById("res-coin-name"),
@@ -161,17 +192,22 @@
     btnCompareCurrent: document.getElementById("btn-compare-current"),
     btnNewsCurrent: document.getElementById("btn-news-current"),
 
-    welcomeState: document.getElementById("welcome-state"),
-    welcomeNoProfile: document.getElementById("welcome-no-profile"),
-    welcomeWithProfile: document.getElementById("welcome-with-profile"),
-    welcomeStartGuide: document.getElementById("welcome-start-guide"),
-    welcomeTryBtc: document.getElementById("welcome-try-btc"),
-    homeProfileName: document.getElementById("home-profile-name"),
-    homeProfileDesc: document.getElementById("home-profile-desc"),
-    homeProfileRules: document.getElementById("home-profile-rules"),
-    homeProfileCoins: document.getElementById("home-profile-coins"),
-    homeRetakeBtn: document.getElementById("home-retake-btn"),
+    // Mercado Top 50
+    btnRefreshMarket: document.getElementById("btn-refresh-market"),
+    mktCountALL: document.getElementById("mkt-count-ALL"),
+    mktCountVERDE: document.getElementById("mkt-count-VERDE"),
+    mktCountAMARILLO: document.getElementById("mkt-count-AMARILLO"),
+    mktCountROJO: document.getElementById("mkt-count-ROJO"),
+    marketFilterInput: document.getElementById("market-filter-input"),
+    marketSortSelect: document.getElementById("market-sort-select"),
+    marketError: document.getElementById("market-error"),
+    marketErrorMsg: document.getElementById("market-error-msg"),
+    marketRetryBtn: document.getElementById("market-retry-btn"),
+    marketLoading: document.getElementById("market-loading"),
+    marketTableCard: document.getElementById("market-table-card"),
+    marketTableBody: document.getElementById("market-table-body"),
 
+    // Radar
     btnRefreshTrending: document.getElementById("btn-refresh-trending"),
     trendingWarningText: document.getElementById("trending-warning-text"),
     radarSortSelect: document.getElementById("radar-sort-select"),
@@ -185,6 +221,7 @@
     trendingLoading: document.getElementById("trending-loading"),
     trendingGrid: document.getElementById("trending-grid"),
 
+    // Noticias
     btnRefreshNews: document.getElementById("btn-refresh-news"),
     btnNewsOpenAlerts: document.getElementById("btn-news-open-alerts"),
     eventsHighlightWrap: document.getElementById("events-highlight-wrap"),
@@ -202,9 +239,44 @@
     newsLoading: document.getElementById("news-loading"),
     newsGrid: document.getElementById("news-grid"),
 
+    // Lector completo de artículo + Análisis Técnico
+    articleModalBackdrop: document.getElementById("article-modal-backdrop"),
+    articleModalClose: document.getElementById("article-modal-close"),
+    articleModalScroll: document.getElementById("article-modal-scroll"),
+    articleModalBadges: document.getElementById("article-modal-badges"),
+    articleModalSource: document.getElementById("article-modal-source"),
+    articleModalLoading: document.getElementById("article-modal-loading"),
+    articleModalBodyWrap: document.getElementById("article-modal-body-wrap"),
+    articleModalTitle: document.getElementById("article-modal-title"),
+    articleModalCoins: document.getElementById("article-modal-coins"),
+    articleModalImage: document.getElementById("article-modal-image"),
+    articleModalParagraphs: document.getElementById("article-modal-paragraphs"),
+    articleModalSourceNote: document.getElementById("article-modal-source-note"),
+    articleImpactCoin: document.getElementById("article-impact-coin"),
+    articleImpactMarket: document.getElementById("article-impact-market"),
+    articleTaSection: document.getElementById("article-ta-section"),
+    taKicker: document.getElementById("ta-kicker"),
+    taTitle: document.getElementById("ta-title"),
+    taPrice: document.getElementById("ta-price"),
+    taRiskPill: document.getElementById("ta-risk-pill"),
+    taTrendShort: document.getElementById("ta-trend-short"),
+    taSupport: document.getElementById("ta-support"),
+    taResistance: document.getElementById("ta-resistance"),
+    taSma: document.getElementById("ta-sma"),
+    taRange: document.getElementById("ta-range"),
+    taLiqAth: document.getElementById("ta-liq-ath"),
+    taChartWrap: document.getElementById("ta-chart-wrap"),
+    taChartSvg: document.getElementById("ta-chart-svg"),
+    taSections: document.getElementById("ta-sections"),
+    articleBtnOpenSemaforo: document.getElementById("article-btn-open-semaforo"),
+    articleBtnAskFaro: document.getElementById("article-btn-ask-faro"),
+    articleOriginalLink: document.getElementById("article-original-link"),
+
+    // Comparador
     compareForm: document.getElementById("compare-form"),
     compareInputA: document.getElementById("compare-input-a"),
     compareInputB: document.getElementById("compare-input-b"),
+    topCoinsDatalist: document.getElementById("top-coins-datalist"),
     compareSwapBtn: document.getElementById("compare-swap-btn"),
     compareSubmitBtn: document.getElementById("compare-submit-btn"),
     compareError: document.getElementById("compare-error"),
@@ -216,11 +288,13 @@
     compareHighlights: document.getElementById("compare-highlights"),
     compareTakeaway: document.getElementById("compare-takeaway"),
 
+    // Tooltips
     tooltipPopover: document.getElementById("tooltip-popover"),
     tooltipTitle: document.getElementById("tooltip-title"),
     tooltipBody: document.getElementById("tooltip-body"),
     tooltipCloseBtn: document.getElementById("tooltip-close-btn"),
 
+    // Modal Perfil
     guideModalBackdrop: document.getElementById("guide-modal-backdrop"),
     guideModalClose: document.getElementById("guide-modal-close"),
     guideQuizView: document.getElementById("guide-quiz-view"),
@@ -236,6 +310,7 @@
     modalProfileRules: document.getElementById("modal-profile-rules"),
     modalProfileCoins: document.getElementById("modal-profile-coins"),
 
+    // Faro
     faroFab: document.getElementById("faro-fab"),
     faroBackdrop: document.getElementById("faro-backdrop"),
     faroDrawer: document.getElementById("faro-drawer"),
@@ -249,6 +324,7 @@
     faroInputForm: document.getElementById("faro-input-form"),
     faroTextInput: document.getElementById("faro-text-input"),
 
+    // Notificaciones
     notifBackdrop: document.getElementById("notif-backdrop"),
     notifDrawer: document.getElementById("notif-drawer"),
     notifCloseBtn: document.getElementById("notif-close-btn"),
@@ -261,6 +337,7 @@
     prefNotifHighOnly: document.getElementById("pref-notif-high-only"),
     notifList: document.getElementById("notif-list"),
 
+    // Toast
     liveToast: document.getElementById("live-toast"),
     liveToastContent: document.getElementById("live-toast-content"),
     liveToastKicker: document.getElementById("live-toast-kicker"),
@@ -269,7 +346,51 @@
     liveToastClose: document.getElementById("live-toast-close"),
   };
 
-  // ==================== FORMATTERS UNIFORMES ====================
+  // ==================== TEMA CLARO / OSCURO ====================
+  function applyTheme(theme, persist = true) {
+    const normalized = theme === "light" ? "light" : "dark";
+    state.theme = normalized;
+    document.documentElement.setAttribute("data-theme", normalized);
+
+    if (els.metaThemeColor) {
+      els.metaThemeColor.setAttribute("content", normalized === "light" ? "#f4f6f9" : "#0b0f17");
+    }
+
+    // Mostrar icono del tema al que se puede cambiar (sol en oscuro -> cambiar a claro; luna en claro -> cambiar a oscuro)
+    if (els.iconSun && els.iconMoon) {
+      els.iconSun.classList.toggle("hidden", normalized === "light");
+      els.iconMoon.classList.toggle("hidden", normalized === "dark");
+    }
+
+    if (els.btnThemeToggle) {
+      const label = normalized === "light" ? "Cambiar a modo oscuro" : "Cambiar a modo claro";
+      els.btnThemeToggle.setAttribute("title", label);
+      els.btnThemeToggle.setAttribute("aria-label", label);
+    }
+
+    if (persist) {
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, normalized);
+      } catch (_err) {
+        // Ignorar
+      }
+    }
+  }
+
+  function initTheme() {
+    let saved = document.documentElement.getAttribute("data-theme") || "dark";
+    try {
+      const stored = localStorage.getItem(THEME_STORAGE_KEY);
+      if (stored === "light" || stored === "dark") {
+        saved = stored;
+      }
+    } catch (_err) {
+      // Ignorar
+    }
+    applyTheme(saved, false);
+  }
+
+  // ==================== FORMATTERS ====================
   const usdFormatter2 = new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -277,7 +398,7 @@
 
   function formatUSD(value) {
     if (value === null || value === undefined || Number.isNaN(Number(value))) {
-      return "Sin dato";
+      return "N/D";
     }
     const num = Number(value);
     if (num >= 1) return `$${usdFormatter2.format(num)}`;
@@ -289,19 +410,28 @@
 
   function formatCompactUSD(value) {
     if (value === null || value === undefined || Number.isNaN(Number(value))) {
-      return "Sin dato";
+      return "N/D";
     }
     const num = Number(value);
-    if (num >= 1e12) return `$${(num / 1e12).toFixed(2)}B (bill.)`;
-    if (num >= 1e9) return `$${(num / 1e9).toFixed(2)} mil M`;
+    if (num >= 1e12) return `$${(num / 1e12).toFixed(2)} T`;
+    if (num >= 1e9) return `$${(num / 1e9).toFixed(2)} B`;
     if (num >= 1e6) return `$${(num / 1e6).toFixed(1)} M`;
-    if (num >= 1e3) return `$${(num / 1e3).toFixed(1)} mil`;
+    if (num >= 1e3) return `$${(num / 1e3).toFixed(1)} K`;
     return `$${num.toFixed(0)}`;
   }
 
   function formatPercent(value) {
     if (value === null || value === undefined || Number.isNaN(Number(value))) {
-      return "Sin dato";
+      return "N/D";
+    }
+    const num = Number(value);
+    const sign = num > 0 ? "+" : "";
+    return `${sign}${num.toFixed(2)}%`;
+  }
+
+  function formatPercentShort(value) {
+    if (value === null || value === undefined || Number.isNaN(Number(value))) {
+      return "—";
     }
     const num = Number(value);
     const sign = num > 0 ? "+" : "";
@@ -320,7 +450,7 @@
       response = await fetch(url, options);
     } catch (_err) {
       const error = new Error(
-        "No pudimos conectarnos con el servidor de CriptoFaro. Verifica tu conexión e inténtalo de nuevo."
+        "No fue posible conectar con el servidor de CriptoFaro. Verifica tu conexión e inténtalo nuevamente."
       );
       error.status = 0;
       throw error;
@@ -337,10 +467,10 @@
       const detail =
         (payload && payload.detail) ||
         (response.status === 429
-          ? "CoinGecko alcanzó su límite temporal de consultas. Espera unos segundos e inténtalo de nuevo."
+          ? "Se alcanzó temporalmente el límite de consultas del proveedor de mercado. Intenta de nuevo en unos segundos."
           : response.status === 404
-            ? "No encontramos esa moneda. Prueba buscar con otro nombre o sigla."
-            : "Ocurrió un problema temporal al consultar los datos del mercado.");
+            ? "No se encontró el activo o recurso solicitado."
+            : "Ocurrió un error temporal al consultar los datos de mercado.");
       const err = new Error(detail);
       err.status = response.status;
       throw err;
@@ -368,15 +498,44 @@
     tether: "tether",
     usdc: "usd-coin",
     bnb: "binancecoin",
+    avax: "avalanche-2",
+    trx: "tron",
+    tron: "tron",
+    sui: "sui",
+    ton: "the-open-network",
+    dot: "polkadot",
+    ltc: "litecoin",
+    shib: "shiba-inu",
+    hbar: "hedera-hashgraph",
+    uni: "uniswap",
+    xlm: "stellar",
+    aave: "aave",
+    near: "near",
+    apt: "aptos",
+    arb: "arbitrum",
+    op: "optimism",
   };
 
   async function resolveCoinInput(rawText) {
     const clean = (rawText || "").trim();
     if (!clean) return null;
     const lower = clean.toLowerCase();
+
     if (KNOWN_COIN_ALIASES[lower]) {
       return { id: KNOWN_COIN_ALIASES[lower], name: clean, symbol: lower.toUpperCase() };
     }
+
+    // Buscar primero en el Top 50 ya cargado en memoria
+    const localHit = state.marketCoins.find(
+      (c) =>
+        c.id.toLowerCase() === lower ||
+        c.symbol.toLowerCase() === lower ||
+        c.name.toLowerCase() === lower
+    );
+    if (localHit) {
+      return { id: localHit.id, name: localHit.name, symbol: localHit.symbol };
+    }
+
     const data = await fetchJson(`/api/buscar?q=${encodeURIComponent(clean)}`);
     const results = data.results || [];
     if (!results.length) return null;
@@ -391,8 +550,8 @@
     state.activeTab = tabName;
     const tabs = [
       { key: "semaforo", btn: els.tabBtnSemaforo, panel: els.panelSemaforo },
-      { key: "tendencias", btn: els.tabBtnTendencias, panel: els.panelTendencias },
       { key: "noticias", btn: els.tabBtnNoticias, panel: els.panelNoticias },
+      { key: "tendencias", btn: els.tabBtnTendencias, panel: els.panelTendencias },
       { key: "comparar", btn: els.tabBtnComparar, panel: els.panelComparar },
     ];
     tabs.forEach(({ key, btn, panel }) => {
@@ -412,8 +571,135 @@
     }
     if (tabName === "comparar" && !state.compareLoadedOnce) {
       state.compareLoadedOnce = true;
-      runCompare("bitcoin", "dogecoin");
+      runCompare("bitcoin", "ethereum");
     }
+  }
+
+  // ==================== MERCADO TOP 50 ====================
+  async function loadMarketTop50(force = false) {
+    if (state.marketLoaded && !force) return;
+
+    els.marketError.classList.add("hidden");
+    els.marketLoading.classList.remove("hidden");
+    if (force) els.marketTableBody.innerHTML = "";
+
+    try {
+      const data = await fetchJson("/api/mercado?limite=50");
+      state.marketLoaded = true;
+      state.marketCoins = Array.isArray(data.coins) ? data.coins : [];
+      els.marketLoading.classList.add("hidden");
+
+      // Enriquecer alias locales y datalist del comparador
+      if (els.topCoinsDatalist) {
+        els.topCoinsDatalist.innerHTML = "";
+        state.marketCoins.forEach((c) => {
+          const sym = (c.symbol || "").toLowerCase();
+          if (sym && !KNOWN_COIN_ALIASES[sym]) KNOWN_COIN_ALIASES[sym] = c.id;
+          const opt = document.createElement("option");
+          opt.value = c.id;
+          opt.label = `${c.name} (${c.symbol})`;
+          els.topCoinsDatalist.appendChild(opt);
+        });
+      }
+
+      updateMarketCounts();
+      renderMarketTable();
+    } catch (err) {
+      els.marketLoading.classList.add("hidden");
+      els.marketErrorMsg.textContent = err.message;
+      els.marketError.classList.remove("hidden");
+    }
+  }
+
+  function updateMarketCounts() {
+    const coins = state.marketCoins || [];
+    els.mktCountALL.textContent = String(coins.length);
+    els.mktCountVERDE.textContent = String(coins.filter((c) => c.risk_color === "VERDE").length);
+    els.mktCountAMARILLO.textContent = String(coins.filter((c) => c.risk_color === "AMARILLO").length);
+    els.mktCountROJO.textContent = String(coins.filter((c) => c.risk_color === "ROJO").length);
+  }
+
+  function renderMarketTable() {
+    let list = [...state.marketCoins];
+
+    if (state.marketRiskFilter !== "ALL") {
+      list = list.filter((c) => c.risk_color === state.marketRiskFilter);
+    }
+
+    const q = (state.marketSearchQuery || "").trim().toLowerCase();
+    if (q) {
+      list = list.filter(
+        (c) =>
+          (c.name || "").toLowerCase().includes(q) ||
+          (c.symbol || "").toLowerCase().includes(q) ||
+          (c.id || "").toLowerCase().includes(q)
+      );
+    }
+
+    if (state.marketSort === "rank_asc") {
+      list.sort((a, b) => (a.market_cap_rank || 9999) - (b.market_cap_rank || 9999));
+    } else if (state.marketSort === "change_24h_desc") {
+      list.sort((a, b) => Number(b.price_change_percentage_24h ?? -999) - Number(a.price_change_percentage_24h ?? -999));
+    } else if (state.marketSort === "change_24h_asc") {
+      list.sort((a, b) => Number(a.price_change_percentage_24h ?? 999) - Number(b.price_change_percentage_24h ?? 999));
+    } else if (state.marketSort === "risk_asc") {
+      list.sort((a, b) => (a.risk_percentage ?? 50) - (b.risk_percentage ?? 50));
+    } else if (state.marketSort === "risk_desc") {
+      list.sort((a, b) => (b.risk_percentage ?? 50) - (a.risk_percentage ?? 50));
+    }
+
+    els.marketTableBody.innerHTML = "";
+
+    if (!list.length) {
+      els.marketTableBody.innerHTML = `
+        <div class="market-empty-row">
+          No hay activos en el Top 50 que coincidan con el filtro actual.
+        </div>
+      `;
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    list.forEach((coin) => {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "market-table-row";
+
+      const ch24 = coin.price_change_percentage_24h;
+      const ch7 = coin.price_change_percentage_7d;
+      const ch24Class = ch24 > 0 ? "is-positive" : ch24 < 0 ? "is-negative" : "";
+      const ch7Class = ch7 > 0 ? "is-positive" : ch7 < 0 ? "is-negative" : "";
+
+      row.innerHTML = `
+        <span class="mkt-rank">${coin.market_cap_rank ? escapeHtml(coin.market_cap_rank) : "—"}</span>
+        <span class="mkt-asset">
+          ${coin.image ? `<img class="mkt-avatar" src="${escapeHtml(coin.image)}" alt="" loading="lazy" />` : `<span class="mkt-avatar" aria-hidden="true"></span>`}
+          <span class="mkt-asset-text">
+            <span class="mkt-name">${escapeHtml(coin.name)}</span>
+            <span class="mkt-sym">${escapeHtml(coin.symbol)}</span>
+          </span>
+        </span>
+        <span class="mono-num align-right">${escapeHtml(formatUSD(coin.price_usd))}</span>
+        <span class="mono-num align-right ${ch24Class}">${escapeHtml(formatPercentShort(ch24))}</span>
+        <span class="mono-num align-right hide-mobile ${ch7Class}">${escapeHtml(formatPercentShort(ch7))}</span>
+        <span class="mono-num align-right hide-tablet" style="color:var(--text-muted);">${escapeHtml(formatCompactUSD(coin.market_cap_usd))}</span>
+        <span class="align-center">
+          <span class="risk-pill risk-pill--${escapeHtml(coin.risk_color)}">${escapeHtml(coin.risk_color)}</span>
+        </span>
+        <span class="mkt-spark hide-tablet">${buildMiniSparklineSvg(coin.sparkline_7d, 96, 30)}</span>
+      `;
+
+      row.addEventListener("click", () => {
+        els.searchInput.value = `${coin.name} (${coin.symbol})`;
+        els.searchClearBtn.classList.remove("hidden");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        analyzeCoin(coin.id);
+      });
+
+      frag.appendChild(row);
+    });
+
+    els.marketTableBody.appendChild(frag);
   }
 
   // ==================== HISTORIAL RECIENTE (SQLITE) ====================
@@ -447,7 +733,7 @@
     }
   }
 
-  // ==================== BUSCADOR INTELIGENTE (CON TECLADO) ====================
+  // ==================== BUSCADOR INTELIGENTE ====================
   function closeSearchDropdown() {
     els.searchDropdown.classList.add("hidden");
     state.searchHighlightIdx = -1;
@@ -466,7 +752,7 @@
     if (!results.length) {
       els.searchDropdown.innerHTML = `
         <div class="search-dropdown-empty">
-          No encontramos coincidencias para "${escapeHtml(query)}". Prueba con BTC, ETH, solana o doge.
+          Sin coincidencias para "${escapeHtml(query)}". Intenta con el nombre o ticker (BTC, ETH, SOL, XRP).
         </div>
       `;
       els.searchDropdown.classList.remove("hidden");
@@ -518,7 +804,6 @@
     const raw = els.searchInput.value.trim();
     if (!raw) return;
 
-    // Si el usuario eligió una fila con teclado, usarla directo
     if (
       !els.searchDropdown.classList.contains("hidden") &&
       state.searchHighlightIdx >= 0 &&
@@ -539,8 +824,8 @@
       const exact = await resolveCoinInput(raw);
       if (!exact) {
         showAnalysisError(
-          "Moneda no encontrada",
-          `No encontramos "${raw}" en CoinGecko. Prueba escribir su nombre completo o sigla (por ejemplo: BTC, ETH, SOL, DOGE).`
+          "Activo no encontrado",
+          `No se encontraron resultados para "${raw}". Verifica el nombre o símbolo (ej. BTC, ETH, SOL, XRP, LINK).`
         );
         return;
       }
@@ -549,15 +834,13 @@
       els.searchClearBtn.classList.remove("hidden");
       await analyzeCoin(exact.id);
     } catch (err) {
-      showAnalysisError("Problema al buscar la moneda", err.message);
+      showAnalysisError("Error al buscar activo", err.message);
     }
   }
 
-  // ==================== GRÁFICO SVG REAL DE 7 DÍAS ====================
-  function buildMiniSparklineSvg(prices) {
+  // ==================== GRÁFICOS SVG (7D SPARKLINE + ANÁLISIS TÉCNICO) ====================
+  function buildMiniSparklineSvg(prices, w = 220, h = 44) {
     if (!Array.isArray(prices) || prices.length < 2) return "";
-    const w = 220;
-    const h = 44;
     const min = Math.min(...prices);
     const max = Math.max(...prices);
     const span = max - min || 1;
@@ -572,7 +855,7 @@
 
     return `
       <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
-        <polyline fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts.join(" ")}" />
+        <polyline fill="none" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="${pts.join(" ")}" />
       </svg>
     `;
   }
@@ -603,12 +886,11 @@
 
     const isPositive = pct7d >= 0;
     const strokeColor = isPositive ? "#10b981" : "#f43f5e";
-    const fillTop = isPositive ? "rgba(16, 185, 129, 0.30)" : "rgba(244, 63, 94, 0.28)";
 
     els.sparkline7dBadge.textContent = formatPercent(pct7d);
     els.sparkline7dBadge.className = `sparkline-badge mono-num ${isPositive ? "is-positive" : "is-negative"}`;
-    els.sparklineLow.textContent = `Mín: ${formatUSD(metrics.low_7d_usd ?? min)}`;
-    els.sparklineHigh.textContent = `Máx: ${formatUSD(metrics.high_7d_usd ?? max)}`;
+    els.sparklineLow.textContent = `Soporte 7d: ${formatUSD(metrics.low_7d_usd ?? min)}`;
+    els.sparklineHigh.textContent = `Resistencia 7d: ${formatUSD(metrics.high_7d_usd ?? max)}`;
 
     const coords = prices.map((val, idx) => {
       const x = (idx / (prices.length - 1)) * w;
@@ -625,15 +907,15 @@
     els.sparklineSvg.innerHTML = `
       <defs>
         <linearGradient id="sparkAreaGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${fillTop}" />
-          <stop offset="100%" stop-color="rgba(9, 13, 22, 0)" />
+          <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.24" />
+          <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0" />
         </linearGradient>
       </defs>
-      <line x1="0" y1="${(h / 2).toFixed(1)}" x2="${w}" y2="${(h / 2).toFixed(1)}" stroke="rgba(148,163,184,0.14)" stroke-dasharray="4 4" />
+      <line x1="0" y1="${(h / 2).toFixed(1)}" x2="${w}" y2="${(h / 2).toFixed(1)}" stroke="rgba(148,163,184,0.22)" stroke-dasharray="4 4" />
       <path d="${areaPath}" fill="url(#sparkAreaGrad)" />
-      <path d="${linePath}" fill="none" stroke="${strokeColor}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-      <line id="spark-guide-line" x1="${lastPt.x.toFixed(1)}" y1="6" x2="${lastPt.x.toFixed(1)}" y2="${h - 4}" stroke="rgba(148,163,184,0.45)" stroke-dasharray="3 3" opacity="0" />
-      <circle id="spark-dot" cx="${lastPt.x.toFixed(1)}" cy="${lastPt.y.toFixed(1)}" r="4.5" fill="${strokeColor}" stroke="#090d16" stroke-width="2" />
+      <path d="${linePath}" fill="none" stroke="${strokeColor}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+      <line id="spark-guide-line" x1="${lastPt.x.toFixed(1)}" y1="6" x2="${lastPt.x.toFixed(1)}" y2="${h - 4}" stroke="rgba(148,163,184,0.5)" stroke-dasharray="3 3" opacity="0" />
+      <circle id="spark-dot" cx="${lastPt.x.toFixed(1)}" cy="${lastPt.y.toFixed(1)}" r="4.5" fill="${strokeColor}" stroke="var(--dot-stroke)" stroke-width="2" />
     `;
 
     const guideLine = els.sparklineSvg.querySelector("#spark-guide-line");
@@ -654,7 +936,7 @@
       guideLine.setAttribute("opacity", "1");
 
       const daysAgo = Math.round((1 - idx / (coords.length - 1)) * 7);
-      const dayLabel = daysAgo === 0 ? "Hoy" : daysAgo === 1 ? "Hace 1 día" : `Hace ${daysAgo} días`;
+      const dayLabel = daysAgo === 0 ? "Actual" : daysAgo === 1 ? "Hace 1 día" : `Hace ${daysAgo} días`;
       els.sparklineHoverPill.textContent = `${dayLabel}: ${formatUSD(pt.val)}`;
       els.sparklineHoverPill.classList.remove("hidden");
     };
@@ -678,6 +960,62 @@
 
     els.sparklineHoverPill.classList.add("hidden");
     els.sparklineSection.classList.remove("hidden");
+  }
+
+  function renderTechnicalChart(ta) {
+    const prices = Array.isArray(ta.sparkline_7d) ? ta.sparkline_7d : [];
+    if (prices.length < 2) {
+      els.taChartWrap.classList.add("hidden");
+      return;
+    }
+
+    const w = 640;
+    const h = 156;
+    const padTop = 18;
+    const padBottom = 18;
+
+    const minVal = Math.min(...prices, ta.soporte_7d ?? Infinity);
+    const maxVal = Math.max(...prices, ta.resistencia_7d ?? -Infinity);
+    const span = maxVal - minVal || 1;
+    const yOf = (val) => padTop + (1 - (val - minVal) / span) * (h - padTop - padBottom);
+
+    const coords = prices.map((val, idx) => ({
+      x: (idx / (prices.length - 1)) * w,
+      y: yOf(val),
+    }));
+
+    const isUp = prices[prices.length - 1] >= prices[0];
+    const stroke = isUp ? "#10b981" : "#f43f5e";
+    const linePath = coords
+      .map((p, idx) => `${idx === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+      .join(" ");
+    const areaPath = `${linePath} L${w},${h} L0,${h} Z`;
+    const lastPt = coords[coords.length - 1];
+
+    const yRes = ta.resistencia_7d != null ? yOf(ta.resistencia_7d) : padTop;
+    const ySup = ta.soporte_7d != null ? yOf(ta.soporte_7d) : h - padBottom;
+    const ySma = ta.media_7d != null ? yOf(ta.media_7d) : null;
+
+    els.taChartSvg.innerHTML = `
+      <defs>
+        <linearGradient id="taAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${stroke}" stop-opacity="0.20" />
+          <stop offset="100%" stop-color="${stroke}" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <path d="${areaPath}" fill="url(#taAreaGrad)" />
+      <line x1="0" y1="${yRes.toFixed(1)}" x2="${w}" y2="${yRes.toFixed(1)}" stroke="#f43f5e" stroke-width="1.3" stroke-dasharray="5 4" opacity="0.85" />
+      <line x1="0" y1="${ySup.toFixed(1)}" x2="${w}" y2="${ySup.toFixed(1)}" stroke="#10b981" stroke-width="1.3" stroke-dasharray="5 4" opacity="0.85" />
+      ${
+        ySma !== null
+          ? `<line x1="0" y1="${ySma.toFixed(1)}" x2="${w}" y2="${ySma.toFixed(1)}" stroke="#0ea5e9" stroke-width="1.4" stroke-dasharray="4 4" opacity="0.9" />`
+          : ""
+      }
+      <path d="${linePath}" fill="none" stroke="${stroke}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+      <circle cx="${lastPt.x.toFixed(1)}" cy="${lastPt.y.toFixed(1)}" r="4.2" fill="${stroke}" stroke="var(--dot-stroke)" stroke-width="2" />
+    `;
+
+    els.taChartWrap.classList.remove("hidden");
   }
 
   // ==================== ANÁLISIS DEL SEMÁFORO ====================
@@ -713,9 +1051,9 @@
     } catch (err) {
       const title =
         err.status === 404
-          ? "Moneda no encontrada"
+          ? "Activo no encontrado"
           : err.status === 429
-            ? "Límite temporal de CoinGecko"
+            ? "Límite temporal de consultas"
             : "Error de conexión con el mercado";
       showAnalysisError(title, err.message);
     }
@@ -727,7 +1065,6 @@
 
     els.analysisLoading.classList.add("hidden");
     els.analysisError.classList.add("hidden");
-    els.welcomeState.classList.add("hidden");
 
     els.analysisResult.classList.remove("theme-VERDE", "theme-AMARILLO", "theme-ROJO");
     els.analysisResult.classList.add(`theme-${color}`);
@@ -737,9 +1074,10 @@
     els.resCoinImg.style.display = coin.image ? "block" : "none";
     els.resCoinName.textContent = coin.name;
     els.resCoinSymbol.textContent = coin.symbol;
+    const srcLabel = data.source || "CoinGecko";
     els.resCoinMeta.textContent = data.cached
-      ? "Datos reales de CoinGecko · En caché (actualizado hace menos de 5 min)"
-      : "Datos reales en vivo de CoinGecko";
+      ? `Fuente: ${srcLabel} · Caché reciente (< 5 min)`
+      : `Fuente: ${srcLabel} · Cotización en vivo`;
     els.resCoinPrice.textContent = formatUSD(metrics.price_usd);
 
     [els.lensRed, els.lensYellow, els.lensGreen].forEach((lens) => lens.classList.remove("is-lit"));
@@ -748,8 +1086,8 @@
     if (color === "VERDE") els.lensGreen.classList.add("is-lit");
 
     els.resRiskPill.className = `risk-pill risk-pill--${color}`;
-    els.resRiskPill.textContent = `Semáforo ${color}`;
-    els.resRiskPoints.textContent = `${risk.score} de ${risk.max_score} puntos de riesgo`;
+    els.resRiskPill.textContent = `Riesgo ${color}`;
+    els.resRiskPoints.textContent = `${risk.score} de ${risk.max_score} puntos`;
     els.resRiskLabel.textContent = risk.label;
 
     els.resRiskPct.textContent = `${risk.risk_percentage}%`;
@@ -760,7 +1098,6 @@
       els.resRiskFill.style.width = `${risk.risk_percentage}%`;
     });
 
-    // Gráfico real de 7 días
     renderSparkline7d(metrics);
 
     els.resMetricRank.textContent = metrics.market_cap_rank ? `#${metrics.market_cap_rank}` : "Sin ranking";
@@ -772,12 +1109,12 @@
     if (metrics.liquidity_ratio !== null && metrics.liquidity_ratio !== undefined) {
       els.resMetricLiquidity.textContent = `${(metrics.liquidity_ratio * 100).toFixed(2)}%`;
     } else {
-      els.resMetricLiquidity.textContent = "Sin dato";
+      els.resMetricLiquidity.textContent = "N/D";
     }
     els.resMetricVolume.textContent = `Vol. 24h: ${formatCompactUSD(metrics.total_volume_usd)}`;
 
     setSignedMetric(els.resMetricAthChange, metrics.ath_change_percentage);
-    els.resMetricAthPrice.textContent = `Pico histórico: ${formatUSD(metrics.ath_usd)}`;
+    els.resMetricAthPrice.textContent = `ATH registrado: ${formatUSD(metrics.ath_usd)}`;
 
     els.resReasonsList.innerHTML = "";
     const breakdownOrder = ["tamano_mercado", "volatilidad", "liquidez", "caida_ath"];
@@ -810,7 +1147,399 @@
     }
   }
 
-  // ==================== RADAR DE TENDENCIAS + FILTROS ====================
+  // ==================== NOTICIAS + LECTOR COMPLETO + ANÁLISIS TÉCNICO ====================
+  async function loadNews(force = false) {
+    els.newsError.classList.add("hidden");
+    els.newsLoading.classList.remove("hidden");
+    if (force) els.newsGrid.innerHTML = "";
+
+    try {
+      const url = `/api/noticias?categoria=todas&limite=50${force ? "&refresh=true" : ""}`;
+      const data = await fetchJson(url);
+      state.newsLoaded = true;
+      state.newsItems = data.items || [];
+      state.newsCounts = data.counts || state.newsCounts;
+      els.newsLoading.classList.add("hidden");
+
+      updateNewsFilterCounts();
+      renderEventsHighlight();
+      renderFilteredNews();
+    } catch (err) {
+      els.newsLoading.classList.add("hidden");
+      els.newsErrorMsg.textContent = err.message;
+      els.newsError.classList.remove("hidden");
+    }
+  }
+
+  function updateNewsFilterCounts() {
+    const items = state.newsItems || [];
+    els.newsCountTodas.textContent = String(items.length);
+    els.newsCountCripto.textContent = String(items.filter((i) => i.categoria === "cripto").length);
+    els.newsCountPolitica.textContent = String(
+      items.filter((i) => i.categoria === "politica" || i.is_political).length
+    );
+    els.newsCountEvento.textContent = String(
+      items.filter((i) => i.categoria === "evento" || i.is_event).length
+    );
+    els.newsCountAlto.textContent = String(items.filter((i) => i.nivel_impacto === "ALTO").length);
+  }
+
+  function renderEventsHighlight() {
+    const highlights = (state.eventsList.length ? state.eventsList : state.newsItems)
+      .filter((i) => i.nivel_impacto === "ALTO" || i.categoria === "politica" || i.categoria === "evento")
+      .slice(0, 3);
+
+    if (!highlights.length) {
+      els.eventsHighlightWrap.classList.add("hidden");
+      return;
+    }
+
+    els.eventsHighlightGrid.innerHTML = "";
+    highlights.forEach((ev) => {
+      const card = document.createElement("article");
+      card.className = "event-highlight-card";
+      card.setAttribute("tabindex", "0");
+      card.innerHTML = `
+        <div class="event-highlight-top">
+          <span class="news-pill news-pill--${escapeHtml(ev.categoria || "evento")}">${escapeHtml(ev.event_type || ev.categoria_label || "Evento")}</span>
+          <span class="news-pill news-pill--impact-${escapeHtml(ev.nivel_impacto || "MEDIO")}">Impacto ${escapeHtml(ev.nivel_impacto || "MEDIO")}</span>
+        </div>
+        <h4>${escapeHtml(ev.title)}</h4>
+        <p>${escapeHtml(ev.sugerencia_educativa || ev.como_afecta_mercado || "")}</p>
+        <div class="notif-item-actions">
+          <span style="font-size:0.74rem;color:var(--text-muted);">${escapeHtml(ev.source)} · ${escapeHtml(ev.time_ago || "")}</span>
+          <span class="news-read-cta">Leer análisis &rarr;</span>
+        </div>
+      `;
+
+      card.addEventListener("click", () => openArticleReader(ev.id, ev));
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openArticleReader(ev.id, ev);
+        }
+      });
+
+      els.eventsHighlightGrid.appendChild(card);
+    });
+    els.eventsHighlightWrap.classList.remove("hidden");
+  }
+
+  function renderFilteredNews() {
+    let list = [...state.newsItems];
+    const cat = state.newsCategory;
+    if (cat === "cripto") {
+      list = list.filter((i) => i.categoria === "cripto");
+    } else if (cat === "politica") {
+      list = list.filter((i) => i.categoria === "politica" || i.is_political);
+    } else if (cat === "evento") {
+      list = list.filter((i) => i.categoria === "evento" || i.is_event);
+    } else if (cat === "alto_impacto") {
+      list = list.filter((i) => i.nivel_impacto === "ALTO");
+    }
+
+    const q = (state.newsSearchQuery || "").trim().toLowerCase();
+    if (q) {
+      list = list.filter((i) => {
+        const coinsText = (i.monedas_afectadas || [])
+          .map((c) => `${c.id} ${c.name} ${c.symbol}`)
+          .join(" ")
+          .toLowerCase();
+        const blob = `${i.title} ${i.summary || ""} ${i.source || ""} ${i.event_type || ""} ${coinsText}`.toLowerCase();
+        return blob.includes(q);
+      });
+    }
+
+    els.newsGrid.innerHTML = "";
+    if (!list.length) {
+      els.newsGrid.innerHTML = `
+        <div class="card" style="grid-column: 1 / -1;">
+          <p style="margin:0;color:var(--text-muted);">
+            No hay publicaciones que coincidan con este filtro. Cambia a "Todas" o limpia la búsqueda.
+          </p>
+        </div>
+      `;
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    list.forEach((item) => {
+      const card = document.createElement("article");
+      card.className = `news-card news-card--${item.categoria || "cripto"}`;
+      card.setAttribute("tabindex", "0");
+
+      const coinsHtml =
+        item.monedas_afectadas && item.monedas_afectadas.length
+          ? item.monedas_afectadas
+              .slice(0, 4)
+              .map(
+                (c) =>
+                  `<button type="button" class="news-coin-chip" data-coin-id="${escapeHtml(c.id)}">${escapeHtml(c.symbol)}</button>`
+              )
+              .join("")
+          : `<span class="news-pill news-pill--MIXTO">Mercado global</span>`;
+
+      const mediaHtml = item.image
+        ? `<div class="news-card-media"><img src="${escapeHtml(item.image)}" alt="" loading="lazy" onerror="this.parentElement.remove()" /></div>`
+        : "";
+
+      card.innerHTML = `
+        ${mediaHtml}
+        <div class="news-card-body">
+          <div class="news-meta-row">
+            <span><strong>${escapeHtml(item.source)}</strong> · ${escapeHtml(item.time_ago || "")}</span>
+            <span class="news-pill news-pill--impact-${escapeHtml(item.nivel_impacto)}">Impacto ${escapeHtml(item.nivel_impacto)}</span>
+          </div>
+
+          <div class="news-badges-row">
+            <span class="news-pill news-pill--${escapeHtml(item.categoria)}">${escapeHtml(item.categoria_label)}</span>
+            <span class="news-pill news-pill--${escapeHtml(item.tono_impacto)}">${escapeHtml(item.tono_label)}</span>
+          </div>
+
+          <h3 class="news-title">${escapeHtml(item.title)}</h3>
+
+          ${item.summary ? `<p class="news-summary">${escapeHtml(item.summary)}</p>` : ""}
+
+          <div class="news-coins-row" aria-label="Activos relacionados">
+            ${coinsHtml}
+          </div>
+
+          <div class="news-takeaway-line"><p>${escapeHtml(item.como_afecta_moneda)}</p></div>
+
+          <div class="news-card-footer">
+            <span class="news-read-cta">Leer artículo y análisis técnico &rarr;</span>
+            <button type="button" class="btn btn-secondary btn-sm news-ask-faro-btn">Faro</button>
+          </div>
+        </div>
+      `;
+
+      card.addEventListener("click", (event) => {
+        if (event.target.closest(".news-coin-chip") || event.target.closest(".news-ask-faro-btn")) {
+          return;
+        }
+        openArticleReader(item.id, item);
+      });
+
+      card.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          if (event.target.closest("button")) return;
+          event.preventDefault();
+          openArticleReader(item.id, item);
+        }
+      });
+
+      card.querySelectorAll(".news-coin-chip[data-coin-id]").forEach((chip) => {
+        chip.addEventListener("click", (e) => {
+          e.stopPropagation();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          analyzeCoin(chip.getAttribute("data-coin-id"));
+        });
+      });
+
+      card.querySelector(".news-ask-faro-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        const prompt = item.is_political
+          ? "Impacto político y macro en cripto"
+          : "Cómo afectan las noticias y eventos al mercado cripto";
+        openFaroDrawer(prompt);
+      });
+
+      frag.appendChild(card);
+    });
+
+    els.newsGrid.appendChild(frag);
+  }
+
+  async function openArticleReader(newsId, previewItem = null) {
+    if (!newsId) return;
+    if (state.notifOpen) closeNotifDrawer();
+    if (state.faroOpen) closeFaroDrawer();
+
+    state.articleModalOpen = true;
+    state.currentArticle = previewItem || null;
+    document.body.style.overflow = "hidden";
+
+    els.articleModalBackdrop.classList.remove("hidden");
+    els.articleModalBodyWrap.classList.add("hidden");
+    els.articleModalLoading.classList.remove("hidden");
+    els.articleModalScroll.scrollTop = 0;
+
+    if (previewItem) {
+      els.articleModalBadges.innerHTML = `
+        <span class="news-pill news-pill--${escapeHtml(previewItem.categoria || "cripto")}">${escapeHtml(previewItem.categoria_label || "Mercado Cripto")}</span>
+        <span class="news-pill news-pill--impact-${escapeHtml(previewItem.nivel_impacto || "MEDIO")}">Impacto ${escapeHtml(previewItem.nivel_impacto || "MEDIO")}</span>
+      `;
+      els.articleModalSource.textContent = `${previewItem.source || ""} · ${previewItem.time_ago || ""}`;
+    } else {
+      els.articleModalBadges.innerHTML = "";
+      els.articleModalSource.textContent = "Cargando...";
+    }
+
+    try {
+      const detail = await fetchJson(`/api/noticias/${encodeURIComponent(newsId)}`);
+      state.currentArticle = detail;
+      renderArticleReader(detail);
+    } catch (err) {
+      els.articleModalLoading.classList.add("hidden");
+      if (previewItem) {
+        renderArticleReader({
+          ...previewItem,
+          body_paragraphs: previewItem.summary ? [previewItem.summary] : [],
+          full_text_source: "resumen",
+          analisis_tecnico: null,
+        });
+      } else {
+        els.articleModalBodyWrap.classList.remove("hidden");
+        els.articleModalTitle.textContent = "No se pudo cargar la publicación";
+        els.articleModalParagraphs.innerHTML = `<p>${escapeHtml(err.message)}</p>`;
+        els.articleTaSection.classList.add("hidden");
+      }
+    }
+  }
+
+  function renderArticleReader(detail) {
+    els.articleModalLoading.classList.add("hidden");
+
+    els.articleModalBadges.innerHTML = `
+      <span class="news-pill news-pill--${escapeHtml(detail.categoria || "cripto")}">${escapeHtml(detail.categoria_label || "Mercado Cripto")}</span>
+      <span class="news-pill news-pill--${escapeHtml(detail.tono_impacto || "MIXTO")}">${escapeHtml(detail.tono_label || "Sesgo mixto")}</span>
+      <span class="news-pill news-pill--impact-${escapeHtml(detail.nivel_impacto || "MEDIO")}">Impacto ${escapeHtml(detail.nivel_impacto || "MEDIO")}</span>
+    `;
+    els.articleModalSource.textContent = `${detail.source || "Fuente"} · ${detail.time_ago || ""}`;
+
+    els.articleModalTitle.textContent = detail.title || "Publicación";
+
+    // Monedas clicables
+    const coins = Array.isArray(detail.monedas_afectadas) ? detail.monedas_afectadas : [];
+    els.articleModalCoins.innerHTML = coins.length
+      ? coins
+          .map(
+            (c) =>
+              `<button type="button" class="news-coin-chip" data-coin-id="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.symbol)}) &rarr;</button>`
+          )
+          .join("")
+      : `<span class="news-pill news-pill--MIXTO">Referencia de mercado: Bitcoin (BTC)</span>`;
+
+    els.articleModalCoins.querySelectorAll(".news-coin-chip[data-coin-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cid = btn.getAttribute("data-coin-id");
+        closeArticleReader();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        analyzeCoin(cid);
+      });
+    });
+
+    // Imagen
+    if (detail.image) {
+      els.articleModalImage.src = detail.image;
+      els.articleModalImage.alt = detail.title || "";
+      els.articleModalImage.classList.remove("hidden");
+      els.articleModalImage.onerror = () => els.articleModalImage.classList.add("hidden");
+    } else {
+      els.articleModalImage.classList.add("hidden");
+    }
+
+    // Párrafos completos del artículo
+    const paragraphs = Array.isArray(detail.body_paragraphs) ? detail.body_paragraphs : [];
+    els.articleModalParagraphs.innerHTML = "";
+    if (paragraphs.length) {
+      paragraphs.forEach((txt) => {
+        const p = document.createElement("p");
+        p.textContent = txt;
+        els.articleModalParagraphs.appendChild(p);
+      });
+    } else if (detail.summary) {
+      const p = document.createElement("p");
+      p.textContent = detail.summary;
+      els.articleModalParagraphs.appendChild(p);
+    }
+
+    if (detail.full_text_source === "resumen") {
+      els.articleModalSourceNote.innerHTML = `Este medio solo expone un extracto vía RSS público. Puedes leer la nota íntegra en <a href="${escapeHtml(detail.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(detail.source)} &#8599;</a> y revisar el análisis técnico en tiempo real a continuación.`;
+      els.articleModalSourceNote.classList.remove("hidden");
+    } else {
+      els.articleModalSourceNote.classList.add("hidden");
+    }
+
+    // Impactos
+    els.articleImpactCoin.textContent = detail.como_afecta_moneda || "—";
+    els.articleImpactMarket.textContent = detail.como_afecta_mercado || "—";
+
+    // Análisis Técnico en tiempo real al final del artículo
+    const ta = detail.analisis_tecnico;
+    if (ta && ta.activo_referencia) {
+      const asset = ta.activo_referencia;
+      els.taKicker.textContent = ta.es_referencia_mercado
+        ? "Análisis técnico · Referencia global del mercado (BTC)"
+        : `Análisis técnico en tiempo real · ${asset.name} (${asset.symbol})`;
+      els.taTitle.textContent = `${asset.name} (${asset.symbol}) — Cuadro técnico actual`;
+      els.taPrice.textContent = formatUSD(asset.price_usd);
+
+      els.taRiskPill.className = `risk-pill risk-pill--${asset.risk_color}`;
+      els.taRiskPill.textContent = `${asset.risk_color} · ${asset.risk_percentage}%`;
+
+      els.taTrendShort.textContent = ta.tendencia_corto || "—";
+      els.taTrendShort.className =
+        ta.bias_corto === "positivo"
+          ? "is-positive"
+          : ta.bias_corto === "negativo"
+            ? "is-negative"
+            : "";
+
+      els.taSupport.textContent = ta.soporte_7d != null ? formatUSD(ta.soporte_7d) : "N/D";
+      els.taResistance.textContent = ta.resistencia_7d != null ? formatUSD(ta.resistencia_7d) : "N/D";
+      els.taSma.textContent = ta.media_7d != null ? formatUSD(ta.media_7d) : "N/D";
+      els.taRange.textContent =
+        ta.rango_semanal_pct != null
+          ? `${ta.rango_semanal_pct.toFixed(1)}%${ta.posicion_en_rango_pct != null ? ` (pos. ${ta.posicion_en_rango_pct.toFixed(0)}%)` : ""}`
+          : "N/D";
+
+      const liqPart = ta.liquidez_diaria_pct != null ? `${ta.liquidez_diaria_pct.toFixed(2)}%` : "N/D";
+      const athPart = ta.distancia_ath_pct != null ? formatPercentShort(ta.distancia_ath_pct) : "N/D";
+      els.taLiqAth.textContent = `${liqPart} · ${athPart}`;
+
+      renderTechnicalChart(ta);
+
+      els.taSections.innerHTML = "";
+      (ta.secciones || []).forEach((sec) => {
+        const div = document.createElement("div");
+        div.className = "ta-section-item";
+        div.innerHTML = `
+          <h4>${escapeHtml(sec.titulo)}</h4>
+          <p>${escapeHtml(sec.texto)}</p>
+        `;
+        els.taSections.appendChild(div);
+      });
+
+      els.articleBtnOpenSemaforo.textContent = `Abrir ${asset.symbol} en Semáforo`;
+      els.articleBtnOpenSemaforo.setAttribute("data-coin-id", asset.id);
+      els.articleBtnOpenSemaforo.classList.remove("hidden");
+      els.articleTaSection.classList.remove("hidden");
+    } else {
+      els.articleTaSection.classList.add("hidden");
+      if (coins.length) {
+        els.articleBtnOpenSemaforo.textContent = `Abrir ${coins[0].symbol} en Semáforo`;
+        els.articleBtnOpenSemaforo.setAttribute("data-coin-id", coins[0].id);
+        els.articleBtnOpenSemaforo.classList.remove("hidden");
+      } else {
+        els.articleBtnOpenSemaforo.textContent = "Abrir BTC en Semáforo";
+        els.articleBtnOpenSemaforo.setAttribute("data-coin-id", "bitcoin");
+        els.articleBtnOpenSemaforo.classList.remove("hidden");
+      }
+    }
+
+    els.articleOriginalLink.href = detail.url || "#";
+    els.articleModalBodyWrap.classList.remove("hidden");
+    els.articleModalScroll.scrollTop = 0;
+  }
+
+  function closeArticleReader() {
+    state.articleModalOpen = false;
+    els.articleModalBackdrop.classList.add("hidden");
+    document.body.style.overflow = "";
+  }
+
+  // ==================== RADAR DE TENDENCIAS ====================
   async function loadTrending(force = false) {
     if (state.trendingLoaded && !force) return;
 
@@ -825,7 +1554,7 @@
       els.trendingLoading.classList.add("hidden");
 
       if (data.aviso_tendencias) {
-        els.trendingWarningText.innerHTML = `<strong>Atención:</strong> ${escapeHtml(data.aviso_tendencias)}`;
+        els.trendingWarningText.innerHTML = `<strong>Nota de volatilidad:</strong> ${escapeHtml(data.aviso_tendencias)}`;
       }
       updateRadarFilterCounts();
       renderFilteredTrending();
@@ -870,8 +1599,8 @@
     if (!coins.length) {
       els.trendingGrid.innerHTML = `
         <div class="card" style="grid-column: 1 / -1;">
-          <p style="margin:0;color:var(--text-secondary);">
-            No hay monedas en tendencia con ese filtro en este momento. Prueba cambiar a "Todas".
+          <p style="margin:0;color:var(--text-muted);">
+            No hay activos en tendencia con este nivel de riesgo en este momento.
           </p>
         </div>
       `;
@@ -882,8 +1611,8 @@
       const card = document.createElement("button");
       card.type = "button";
       card.className = "trending-card";
-      const rankText = coin.market_cap_rank ? `Ranking #${coin.market_cap_rank}` : "Sin ranking (emergente)";
-      const ch24 = formatPercent(coin.price_change_percentage_24h);
+      const rankText = coin.market_cap_rank ? `Ranking #${coin.market_cap_rank}` : "Sin ranking";
+      const ch24 = formatPercentShort(coin.price_change_percentage_24h);
       const chClass =
         coin.price_change_percentage_24h > 0
           ? "is-positive"
@@ -908,7 +1637,7 @@
         </div>
         <p class="trending-note">${escapeHtml(coin.short_note || coin.alert_label)}</p>
         <div class="trending-cta">
-          <span>Alerta temprana: ${escapeHtml(coin.alert_label)}</span>
+          <span>${escapeHtml(coin.alert_label)}</span>
           <span>Analizar &rarr;</span>
         </div>
       `;
@@ -924,7 +1653,7 @@
     });
   }
 
-  // ==================== COMPARADOR EDUCATIVO DE 2 MONEDAS ====================
+  // ==================== COMPARADOR ====================
   async function runCompare(rawA, rawB) {
     els.compareError.classList.add("hidden");
     els.compareResults.classList.add("hidden");
@@ -938,7 +1667,7 @@
 
       if (!resolvedA || !resolvedB) {
         throw new Error(
-          "No encontramos una de las monedas escritas. Prueba con nombres o siglas conocidas (ej: BTC, ETH, SOL, DOGE, PEPE)."
+          "No se identificó uno de los activos indicados. Intenta con nombres o tickers conocidos (BTC, ETH, SOL, XRP, ADA)."
         );
       }
 
@@ -983,7 +1712,7 @@
       const liqText =
         metrics.liquidity_ratio !== null && metrics.liquidity_ratio !== undefined
           ? `${(metrics.liquidity_ratio * 100).toFixed(2)}%`
-          : "Sin dato";
+          : "N/D";
 
       card.innerHTML = `
         <div class="compare-coin-head">
@@ -1009,13 +1738,13 @@
 
         ${
           metrics.sparkline_7d && metrics.sparkline_7d.length >= 2
-            ? `<div class="compare-mini-spark">${buildMiniSparklineSvg(metrics.sparkline_7d)}</div>`
+            ? `<div class="compare-mini-spark">${buildMiniSparklineSvg(metrics.sparkline_7d, 260, 44)}</div>`
             : ""
         }
 
         <div class="compare-metrics-list">
           <div class="compare-metric-row">
-            <span>Precio actual</span>
+            <span>Precio USD</span>
             <strong class="mono-num">${escapeHtml(formatUSD(metrics.price_usd))}</strong>
           </div>
           <div class="compare-metric-row">
@@ -1031,13 +1760,13 @@
             <strong class="mono-num">${escapeHtml(liqText)}</strong>
           </div>
           <div class="compare-metric-row">
-            <span>Caída desde ATH</span>
+            <span>Distancia al ATH</span>
             <strong class="mono-num">${escapeHtml(formatPercent(metrics.ath_change_percentage))}</strong>
           </div>
         </div>
 
         <button type="button" class="btn btn-secondary btn-sm compare-open-btn">
-          Abrir en Semáforo &rarr;
+          Abrir ficha completa &rarr;
         </button>
       `;
 
@@ -1064,7 +1793,7 @@
     els.compareResults.classList.remove("hidden");
   }
 
-  // ==================== TOOLTIPS ACCESIBLES (DESKTOP + MÓVIL) ====================
+  // ==================== TOOLTIPS ====================
   function showTooltip(triggerEl, pinned = false) {
     const key = triggerEl.getAttribute("data-tooltip-key");
     const text = state.tooltips[key] || DEFAULT_TOOLTIPS[key];
@@ -1072,7 +1801,7 @@
 
     state.activeTooltipTrigger = triggerEl;
     state.tooltipPinned = Boolean(pinned);
-    els.tooltipTitle.textContent = TOOLTIP_TITLES[key] || "¿Qué significa?";
+    els.tooltipTitle.textContent = TOOLTIP_TITLES[key] || "Definición";
     els.tooltipBody.textContent = text;
     els.tooltipPopover.classList.remove("hidden");
 
@@ -1138,7 +1867,7 @@
     window.addEventListener("resize", hideTooltip);
   }
 
-  // ==================== MODAL "MI GUÍA PERSONAL" (LOCALSTORAGE) ====================
+  // ==================== MODAL PERFIL DE RIESGO ====================
   function loadSavedProfile() {
     try {
       const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
@@ -1164,24 +1893,14 @@
   }
 
   function applyProfileToUI() {
-    const profile = state.profile;
-    if (!profile) {
-      els.guideBtnLabel.textContent = "Mi Guía Personal";
-      els.welcomeNoProfile.classList.remove("hidden");
-      els.welcomeWithProfile.classList.add("hidden");
+    if (!state.profile) {
+      els.guideBtnLabel.textContent = "Perfil de riesgo";
       return;
     }
-
-    els.guideBtnLabel.textContent = profile.nombre_perfil;
-    els.welcomeNoProfile.classList.add("hidden");
-    els.welcomeWithProfile.classList.remove("hidden");
-
-    els.homeProfileName.textContent = profile.nombre_perfil;
-    els.homeProfileDesc.textContent = profile.descripcion;
-    renderProfileLists(profile, els.homeProfileRules, els.homeProfileCoins, false);
+    els.guideBtnLabel.textContent = state.profile.nombre_perfil;
   }
 
-  function renderProfileLists(profile, rulesEl, coinsEl, closeModalOnClick) {
+  function renderProfileLists(profile, rulesEl, coinsEl) {
     rulesEl.innerHTML = "";
     (profile.reglas_de_oro || []).forEach((rule) => {
       const li = document.createElement("li");
@@ -1202,7 +1921,7 @@
         <span class="example-coin-arrow">Analizar &rarr;</span>
       `;
       btn.addEventListener("click", () => {
-        if (closeModalOnClick) closeGuideModal();
+        closeGuideModal();
         els.searchInput.value = `${coin.name} (${coin.symbol})`;
         els.searchClearBtn.classList.remove("hidden");
         analyzeCoin(coin.id);
@@ -1236,7 +1955,7 @@
     els.modalProfileCaution.textContent = `Nivel de cautela: ${profile.nivel_cautela || "Alto"}`;
     els.modalProfileName.textContent = profile.nombre_perfil;
     els.modalProfileDesc.textContent = profile.descripcion;
-    renderProfileLists(profile, els.modalProfileRules, els.modalProfileCoins, true);
+    renderProfileLists(profile, els.modalProfileRules, els.modalProfileCoins);
 
     els.guideQuizView.classList.add("hidden");
     els.guideResultView.classList.remove("hidden");
@@ -1245,14 +1964,14 @@
   async function submitGuideQuiz() {
     const { experiencia, reaccion_caidas, objetivo } = state.quizAnswers;
     if (!experiencia || !reaccion_caidas || !objetivo) {
-      els.guideQuizError.textContent = "Por favor responde las 3 preguntas tocando una opción en cada bloque.";
+      els.guideQuizError.textContent = "Selecciona una opción en cada una de las 3 preguntas para continuar.";
       els.guideQuizError.classList.remove("hidden");
       return;
     }
 
     els.guideQuizError.classList.add("hidden");
     els.guideSubmitBtn.disabled = true;
-    els.guideSubmitBtn.textContent = "Calculando tu guía...";
+    els.guideSubmitBtn.textContent = "Generando perfil...";
 
     try {
       const profile = await fetchJson("/api/asistente/perfil", {
@@ -1267,11 +1986,11 @@
       els.guideQuizError.classList.remove("hidden");
     } finally {
       els.guideSubmitBtn.disabled = false;
-      els.guideSubmitBtn.textContent = "Ver mi guía personal";
+      els.guideSubmitBtn.textContent = "Generar perfil";
     }
   }
 
-  // ==================== PANEL CONTEXTUAL DE "FARO" (CON TABS LIMPIOS) ====================
+  // ==================== ASISTENTE FARO ====================
   function setFaroQuickTab(tab) {
     const hasCoin = Boolean(state.currentCoinAnalysis && state.currentCoinAnalysis.coin);
     const active = tab === "coin" && hasCoin ? "coin" : "general";
@@ -1308,12 +2027,12 @@
   function updateFaroContextUI() {
     const current = state.currentCoinAnalysis;
     if (current && current.coin) {
-      els.faroContextPill.textContent = `Viendo: ${current.coin.name} (${current.coin.symbol}) · ${current.risk.color}`;
-      els.faroQTabCoin.textContent = `Sobre ${current.coin.name}`;
+      els.faroContextPill.textContent = `Activo: ${current.coin.name} (${current.coin.symbol}) · ${current.risk.color}`;
+      els.faroQTabCoin.textContent = `Sobre ${current.coin.symbol}`;
       els.faroQTabCoin.classList.remove("hidden");
       setFaroQuickTab("coin");
     } else {
-      els.faroContextPill.textContent = "Modo guía general";
+      els.faroContextPill.textContent = "Contexto general";
       els.faroQTabCoin.classList.add("hidden");
       setFaroQuickTab("general");
     }
@@ -1352,20 +2071,21 @@
   }
 
   function openFaroDrawer(autoPrompt = null) {
+    if (state.notifOpen) closeNotifDrawer();
     state.faroOpen = true;
     updateFaroContextUI();
 
     if (!state.faroInitialized) {
       state.faroInitialized = true;
       const greeting = state.currentCoinAnalysis
-        ? `¡Hola! Soy Faro. Veo que estás analizando ${state.currentCoinAnalysis.coin.name}. Toca cualquier pregunta rápida abajo y te lo explico en lenguaje cotidiano.`
-        : "¡Hola! Soy Faro, tu guía educativo en CriptoFaro. No necesitas saber qué escribir: toca cualquier pregunta rápida aquí abajo y avanzamos paso a paso.";
+        ? `Contexto cargado: ${state.currentCoinAnalysis.coin.name} (${state.currentCoinAnalysis.coin.symbol}). Selecciona una consulta rápida o escribe tu pregunta sobre métricas, volatilidad o noticias.`
+        : "Asistente determinístico de CriptoFaro. Consulta definiciones financieras, metodología del semáforo de riesgo o impacto de noticias macroeconómicas.";
       appendFaroBubble({
-        titulo: "Bienvenido a Faro",
+        titulo: "Faro · Asistente de Mercado",
         respuesta: greeting,
         puntos_clave: [
-          "Explico cada término financiero en una frase sencilla.",
-          "Nunca te diré qué hacer con tu dinero ni te pediré contraseñas.",
+          "Respuestas estructuradas basadas en datos públicos de mercado.",
+          "Solo lectura e informativo: sin asesoría financiera ni solicitud de credenciales.",
         ],
       });
     }
@@ -1409,206 +2129,13 @@
       appendFaroBubble(response);
     } catch (err) {
       appendFaroBubble({
-        titulo: "No pude responder en este instante",
+        titulo: "Consulta temporalmente no disponible",
         respuesta: err.message,
       });
     }
   }
 
-  // ==================== NOTICIAS, POLÍTICA Y EVENTOS ====================
-  async function loadNews(force = false) {
-    els.newsError.classList.add("hidden");
-    els.newsLoading.classList.remove("hidden");
-    if (force) els.newsGrid.innerHTML = "";
-
-    try {
-      const url = `/api/noticias?categoria=todas&limite=40${force ? "&refresh=true" : ""}`;
-      const data = await fetchJson(url);
-      state.newsLoaded = true;
-      state.newsItems = data.items || [];
-      state.newsCounts = data.counts || state.newsCounts;
-      els.newsLoading.classList.add("hidden");
-
-      updateNewsFilterCounts();
-      renderEventsHighlight();
-      renderFilteredNews();
-    } catch (err) {
-      els.newsLoading.classList.add("hidden");
-      els.newsErrorMsg.textContent = err.message;
-      els.newsError.classList.remove("hidden");
-    }
-  }
-
-  function updateNewsFilterCounts() {
-    const items = state.newsItems || [];
-    els.newsCountTodas.textContent = String(items.length);
-    els.newsCountCripto.textContent = String(items.filter((i) => i.categoria === "cripto").length);
-    els.newsCountPolitica.textContent = String(
-      items.filter((i) => i.categoria === "politica" || i.is_political).length
-    );
-    els.newsCountEvento.textContent = String(
-      items.filter((i) => i.categoria === "evento" || i.is_event).length
-    );
-    els.newsCountAlto.textContent = String(items.filter((i) => i.nivel_impacto === "ALTO").length);
-  }
-
-  function renderEventsHighlight() {
-    const highlights = (state.eventsList.length ? state.eventsList : state.newsItems)
-      .filter((i) => i.nivel_impacto === "ALTO" || i.categoria === "politica" || i.categoria === "evento")
-      .slice(0, 3);
-
-    if (!highlights.length) {
-      els.eventsHighlightWrap.classList.add("hidden");
-      return;
-    }
-
-    els.eventsHighlightGrid.innerHTML = "";
-    highlights.forEach((ev) => {
-      const card = document.createElement("div");
-      card.className = "event-highlight-card";
-      card.innerHTML = `
-        <div class="event-highlight-top">
-          <span class="news-pill news-pill--${escapeHtml(ev.categoria || "evento")}">${escapeHtml(ev.event_type || ev.categoria_label || "Evento")}</span>
-          <span class="news-pill news-pill--impact-${escapeHtml(ev.nivel_impacto || "MEDIO")}">Impacto ${escapeHtml(ev.nivel_impacto || "MEDIO")}</span>
-        </div>
-        <h4>${escapeHtml(ev.title)}</h4>
-        <p>${escapeHtml(ev.sugerencia_educativa || ev.como_afecta_mercado || "")}</p>
-        <div class="notif-item-actions">
-          <span style="font-size:0.74rem;color:var(--text-muted);">${escapeHtml(ev.source)} · ${escapeHtml(ev.time_ago || "")}</span>
-          ${
-            ev.monedas_afectadas && ev.monedas_afectadas.length
-              ? `<button type="button" class="news-coin-chip" data-coin-id="${escapeHtml(ev.monedas_afectadas[0].id)}">Ver ${escapeHtml(ev.monedas_afectadas[0].symbol)} &rarr;</button>`
-              : `<a class="news-source-link" href="${escapeHtml(ev.url)}" target="_blank" rel="noopener noreferrer">Leer &#8599;</a>`
-          }
-        </div>
-      `;
-      const coinBtn = card.querySelector("[data-coin-id]");
-      if (coinBtn) {
-        coinBtn.addEventListener("click", () => {
-          analyzeCoin(coinBtn.getAttribute("data-coin-id"));
-        });
-      }
-      els.eventsHighlightGrid.appendChild(card);
-    });
-    els.eventsHighlightWrap.classList.remove("hidden");
-  }
-
-  function renderFilteredNews() {
-    let list = [...state.newsItems];
-    const cat = state.newsCategory;
-    if (cat === "cripto") {
-      list = list.filter((i) => i.categoria === "cripto");
-    } else if (cat === "politica") {
-      list = list.filter((i) => i.categoria === "politica" || i.is_political);
-    } else if (cat === "evento") {
-      list = list.filter((i) => i.categoria === "evento" || i.is_event);
-    } else if (cat === "alto_impacto") {
-      list = list.filter((i) => i.nivel_impacto === "ALTO");
-    }
-
-    const q = (state.newsSearchQuery || "").trim().toLowerCase();
-    if (q) {
-      list = list.filter((i) => {
-        const coinsText = (i.monedas_afectadas || [])
-          .map((c) => `${c.id} ${c.name} ${c.symbol}`)
-          .join(" ")
-          .toLowerCase();
-        const blob = `${i.title} ${i.summary || ""} ${i.source || ""} ${i.event_type || ""} ${coinsText}`.toLowerCase();
-        return blob.includes(q);
-      });
-    }
-
-    els.newsGrid.innerHTML = "";
-    if (!list.length) {
-      els.newsGrid.innerHTML = `
-        <div class="card" style="grid-column: 1 / -1;">
-          <p style="margin:0;color:var(--text-secondary);">
-            No encontramos noticias con ese filtro en este momento. Prueba cambiar a "Todas" o limpiar el texto de búsqueda.
-          </p>
-        </div>
-      `;
-      return;
-    }
-
-    list.forEach((item) => {
-      const card = document.createElement("article");
-      card.className = `news-card news-card--${item.categoria || "cripto"}`;
-
-      const coinsHtml =
-        item.monedas_afectadas && item.monedas_afectadas.length
-          ? item.monedas_afectadas
-              .map(
-                (c) =>
-                  `<button type="button" class="news-coin-chip" data-coin-id="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.symbol)}) &rarr;</button>`
-              )
-              .join("")
-          : `<span class="news-pill news-pill--MIXTO">Mercado general</span>`;
-
-      card.innerHTML = `
-        <div class="news-meta-row">
-          <span><strong>${escapeHtml(item.source)}</strong> · ${escapeHtml(item.time_ago || "")}</span>
-          <span class="news-pill news-pill--impact-${escapeHtml(item.nivel_impacto)}">Impacto ${escapeHtml(item.nivel_impacto)}</span>
-        </div>
-
-        <div class="news-badges-row">
-          <span class="news-pill news-pill--${escapeHtml(item.categoria)}">${escapeHtml(item.categoria_label)}</span>
-          <span class="news-pill news-pill--${escapeHtml(item.tono_impacto)}">${escapeHtml(item.tono_label)}</span>
-        </div>
-
-        <h3 class="news-title">
-          <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a>
-        </h3>
-
-        ${item.summary ? `<p class="news-summary">${escapeHtml(item.summary)}</p>` : ""}
-
-        <div class="news-coins-row" aria-label="Monedas relacionadas">
-          ${coinsHtml}
-        </div>
-
-        <div class="news-impact-box">
-          <div class="news-impact-item">
-            <strong>Cómo afecta a la moneda</strong>
-            <p>${escapeHtml(item.como_afecta_moneda)}</p>
-          </div>
-          <div class="news-impact-item">
-            <strong>Cómo afecta al mercado en general</strong>
-            <p>${escapeHtml(item.como_afecta_mercado)}</p>
-          </div>
-          <div class="news-impact-item news-suggestion-box">
-            <strong>Sugerencia educativa de CriptoFaro</strong>
-            <p>${escapeHtml(item.sugerencia_educativa)}</p>
-          </div>
-        </div>
-
-        <div class="news-card-footer">
-          <a class="news-source-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">
-            Leer fuente original &#8599;
-          </a>
-          <button type="button" class="btn btn-secondary btn-sm news-ask-faro-btn">
-            Consultar a Faro
-          </button>
-        </div>
-      `;
-
-      card.querySelectorAll(".news-coin-chip[data-coin-id]").forEach((chip) => {
-        chip.addEventListener("click", () => {
-          window.scrollTo({ top: 0, behavior: "smooth" });
-          analyzeCoin(chip.getAttribute("data-coin-id"));
-        });
-      });
-
-      card.querySelector(".news-ask-faro-btn").addEventListener("click", () => {
-        const prompt = item.is_political
-          ? "¿Cómo afectan las noticias políticas y económicas a las criptomonedas?"
-          : "¿Cómo afectan las noticias y eventos al mercado cripto?";
-        openFaroDrawer(prompt);
-      });
-
-      els.newsGrid.appendChild(card);
-    });
-  }
-
-  // ==================== CENTRO DE NOTIFICACIONES Y ALERTAS ====================
+  // ==================== CENTRO DE NOTIFICACIONES Y EVENTOS ====================
   function loadNotificationStorage() {
     try {
       const prefsRaw = localStorage.getItem(NOTIF_PREFS_KEY);
@@ -1648,23 +2175,23 @@
   function updateNotifPermissionUI() {
     const supported = typeof window !== "undefined" && "Notification" in window;
     if (!supported) {
-      els.notifPermStatus.textContent = "Alertas dentro de la app activas (navegador sin push nativo)";
+      els.notifPermStatus.textContent = "Alertas dentro de la app activas";
       els.btnNotifEnable.classList.add("hidden");
       return;
     }
 
     const perm = Notification.permission;
     if (perm === "granted" && state.notifPrefs.browserEnabled) {
-      els.notifPermStatus.textContent = "Alertas en tu dispositivo: activas";
-      els.btnNotifEnable.textContent = "Pausar alertas";
+      els.notifPermStatus.textContent = "Alertas del dispositivo: activas";
+      els.btnNotifEnable.textContent = "Pausar";
       els.btnNotifEnable.className = "btn btn-secondary btn-sm";
     } else if (perm === "denied") {
-      els.notifPermStatus.textContent = "Alertas bloqueadas en tu navegador (actívalas en ajustes del sitio)";
+      els.notifPermStatus.textContent = "Alertas bloqueadas por el navegador";
       els.btnNotifEnable.textContent = "Bloqueadas";
       els.btnNotifEnable.disabled = true;
       els.btnNotifEnable.className = "btn btn-secondary btn-sm";
     } else {
-      els.notifPermStatus.textContent = "Alertas en tu dispositivo: desactivadas";
+      els.notifPermStatus.textContent = "Alertas del dispositivo: desactivadas";
       els.btnNotifEnable.textContent = "Activar alertas";
       els.btnNotifEnable.disabled = false;
       els.btnNotifEnable.className = "btn btn-primary btn-sm";
@@ -1736,7 +2263,7 @@
 
   async function loadEventsForNotifications(isBackgroundPoll = false) {
     try {
-      const data = await fetchJson(`/api/eventos?limite=12${isBackgroundPoll ? "&refresh=true" : ""}`);
+      const data = await fetchJson(`/api/eventos?limite=15${isBackgroundPoll ? "&refresh=true" : ""}`);
       const events = data.events || [];
       state.eventsList = events;
 
@@ -1749,7 +2276,6 @@
         renderEventsHighlight();
       }
 
-      // Notificar eventos nuevos (solo en encuestas periódicas o cuando ya había historial previo)
       if (isBackgroundPoll && matching.length) {
         const fresh = matching.find((ev) => !state.pushedNotifIds.includes(ev.id));
         if (fresh) {
@@ -1758,12 +2284,12 @@
           showInAppToast(
             `${fresh.categoria_label} · Impacto ${fresh.nivel_impacto}`,
             fresh.title,
-            fresh.sugerencia_educativa
+            fresh.sugerencia_educativa,
+            () => openArticleReader(fresh.id, fresh)
           );
           await dispatchDeviceNotification(`CriptoFaro: ${fresh.title}`, fresh.notification_body);
         }
       } else if (!state.pushedNotifIds.length && events.length) {
-        // Sembrar los existentes en la primera carga para solo notificar novedades reales después
         state.pushedNotifIds = events.map((e) => e.id);
         saveNotificationStorage();
       }
@@ -1787,7 +2313,7 @@
       els.notifList.innerHTML = `
         <div class="notif-item">
           <p class="notif-item-body">
-            No hay alertas que coincidan con tus filtros actuales. Activa Política/Macro o Eventos Cripto arriba.
+            Sin alertas activas para los filtros seleccionados.
           </p>
         </div>
       `;
@@ -1814,7 +2340,7 @@
               ? `<button type="button" class="news-coin-chip" data-coin-id="${escapeHtml(ev.monedas_afectadas[0].id)}">Semáforo ${escapeHtml(ev.monedas_afectadas[0].symbol)} &rarr;</button>`
               : `<span style="font-size:0.74rem;color:var(--text-muted);">${escapeHtml(ev.source)}</span>`
           }
-          <button type="button" class="btn btn-secondary btn-sm notif-go-news-btn">Ver en Noticias</button>
+          <button type="button" class="btn btn-secondary btn-sm notif-open-article-btn">Leer análisis</button>
         </div>
       `;
 
@@ -1827,10 +2353,10 @@
         });
       }
 
-      item.querySelector(".notif-go-news-btn").addEventListener("click", () => {
+      item.querySelector(".notif-open-article-btn").addEventListener("click", () => {
         markSingleNotifRead(ev.id);
         closeNotifDrawer();
-        switchTab("noticias");
+        openArticleReader(ev.id, ev);
       });
 
       els.notifList.appendChild(item);
@@ -1882,7 +2408,7 @@
       showInAppToast(
         "Alertas en la app",
         "Notificaciones en vivo activas",
-        "Este navegador no admite alertas nativas, pero verás avisos aquí dentro de CriptoFaro."
+        "Este navegador no admite push nativo, pero recibirás avisos dentro de CriptoFaro."
       );
       return;
     }
@@ -1891,7 +2417,7 @@
       state.notifPrefs.browserEnabled = false;
       saveNotificationStorage();
       updateNotifPermissionUI();
-      showInAppToast("Alertas pausadas", "Notificaciones del dispositivo pausadas", "Puedes reactivarlas cuando quieras.");
+      showInAppToast("Alertas pausadas", "Notificaciones del dispositivo pausadas", "Puedes reactivarlas en cualquier momento.");
       return;
     }
 
@@ -1902,20 +2428,20 @@
       saveNotificationStorage();
       updateNotifPermissionUI();
       await dispatchDeviceNotification(
-        "CriptoFaro · Alertas activadas",
-        "Te avisaremos cuando aparezcan eventos cripto y noticias políticas de alto impacto."
+        "CriptoFaro · Alertas activas",
+        "Recibirás avisos sobre eventos cripto y noticias políticas de alto impacto."
       );
       showInAppToast(
-        "Alertas activadas",
-        "¡Listo! Ya recibirás avisos de eventos cripto y política",
-        "Puedes elegir qué categorías seguir en el panel de alertas."
+        "Alertas activas",
+        "Notificaciones del dispositivo habilitadas",
+        "Ajusta tus categorías de seguimiento desde este panel."
       );
     } else {
       updateNotifPermissionUI();
       showInAppToast(
         "Permiso no concedido",
-        "Seguirás viendo alertas en la campana",
-        "Si luego deseas alertas del navegador, habilítalas desde el candado de la barra de dirección."
+        "Seguimiento activo en la campana",
+        "Puedes habilitar notificaciones desde la configuración del navegador."
       );
     }
   }
@@ -1925,22 +2451,21 @@
     const title = sample ? sample.title : "Evento cripto y macro en seguimiento";
     const body = sample
       ? sample.sugerencia_educativa
-      : "Así te avisará CriptoFaro cuando salga una noticia política o evento relevante del mercado.";
+      : "Vista previa de alerta de alto impacto en CriptoFaro.";
 
     showInAppToast(
       sample ? `${sample.categoria_label} · Impacto ${sample.nivel_impacto}` : "Alerta de prueba",
       title,
-      body
+      body,
+      sample ? () => openArticleReader(sample.id, sample) : null
     );
     await dispatchDeviceNotification(`CriptoFaro: ${title}`, body);
   }
 
-  // ==================== PWA (INSTALACIÓN Y SERVICE WORKER) ====================
+  // ==================== PWA ====================
   function setupPWA() {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {
-        // Silencioso si el navegador bloquea SW
-      });
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
       navigator.serviceWorker.addEventListener("message", (event) => {
         if (event.data && event.data.type === "OPEN_NOTICIAS") {
           switchTab("noticias");
@@ -1964,21 +2489,26 @@
       state.deferredInstallPrompt.prompt();
       try {
         await state.deferredInstallPrompt.userChoice;
-      } catch (_err) {
-        // Ignorar
-      }
+      } catch (_err) {}
       state.deferredInstallPrompt = null;
       els.btnInstallPwa.classList.add("hidden");
     });
   }
 
-  // ==================== INICIALIZACIÓN Y EVENTOS ====================
+  // ==================== EVENTOS E INICIALIZACIÓN ====================
   function bindEvents() {
+    // Tema Claro / Oscuro
+    els.btnThemeToggle.addEventListener("click", () => {
+      applyTheme(state.theme === "dark" ? "light" : "dark", true);
+    });
+
+    // Pestañas
     els.tabBtnSemaforo.addEventListener("click", () => switchTab("semaforo"));
-    els.tabBtnTendencias.addEventListener("click", () => switchTab("tendencias"));
     els.tabBtnNoticias.addEventListener("click", () => switchTab("noticias"));
+    els.tabBtnTendencias.addEventListener("click", () => switchTab("tendencias"));
     els.tabBtnComparar.addEventListener("click", () => switchTab("comparar"));
 
+    // Buscador
     els.searchForm.addEventListener("submit", handleSearchSubmit);
     els.searchInput.addEventListener("input", () => {
       const val = els.searchInput.value;
@@ -2024,13 +2554,15 @@
     });
 
     els.analysisRetryBtn.addEventListener("click", () => {
-      if (state.lastRequestedCoinId) {
-        analyzeCoin(state.lastRequestedCoinId);
-      }
+      if (state.lastRequestedCoinId) analyzeCoin(state.lastRequestedCoinId);
+    });
+
+    els.btnCloseAnalysis.addEventListener("click", () => {
+      els.analysisResult.classList.add("hidden");
     });
 
     els.btnAskFaroCoin.addEventListener("click", () => {
-      openFaroDrawer("¿Por qué tiene este color en el semáforo?");
+      openFaroDrawer("Desglose del índice de riesgo");
     });
 
     els.btnCompareCurrent.addEventListener("click", () => {
@@ -2053,18 +2585,48 @@
         p.classList.toggle("is-active", p.getAttribute("data-news-cat") === "todas");
       });
       switchTab("noticias");
-      if (state.newsLoaded) {
-        renderFilteredNews();
-      }
+      if (state.newsLoaded) renderFilteredNews();
     });
 
-    // Bienvenida y perfil
-    els.btnOpenGuide.addEventListener("click", () => openGuideModal(false));
-    els.welcomeStartGuide.addEventListener("click", () => openGuideModal(true));
-    els.welcomeTryBtc.addEventListener("click", () => analyzeCoin("bitcoin"));
-    els.homeRetakeBtn.addEventListener("click", () => openGuideModal(false));
+    // Mercado Top 50
+    els.btnRefreshMarket.addEventListener("click", () => loadMarketTop50(true));
+    els.marketRetryBtn.addEventListener("click", () => loadMarketTop50(true));
+    document.querySelectorAll("#market-risk-filters .market-filter-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll("#market-risk-filters .market-filter-pill").forEach((p) => p.classList.remove("is-active"));
+        pill.classList.add("is-active");
+        state.marketRiskFilter = pill.getAttribute("data-market-risk") || "ALL";
+        renderMarketTable();
+      });
+    });
+    els.marketFilterInput.addEventListener("input", () => {
+      state.marketSearchQuery = els.marketFilterInput.value;
+      renderMarketTable();
+    });
+    els.marketSortSelect.addEventListener("change", () => {
+      state.marketSort = els.marketSortSelect.value;
+      renderMarketTable();
+    });
 
-    // Modal "Mi Guía Personal"
+    // Lector completo de artículo
+    els.articleModalClose.addEventListener("click", closeArticleReader);
+    els.articleModalBackdrop.addEventListener("click", (event) => {
+      if (event.target === els.articleModalBackdrop) closeArticleReader();
+    });
+    els.articleBtnOpenSemaforo.addEventListener("click", () => {
+      const cid = els.articleBtnOpenSemaforo.getAttribute("data-coin-id") || "bitcoin";
+      closeArticleReader();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      analyzeCoin(cid);
+    });
+    els.articleBtnAskFaro.addEventListener("click", () => {
+      const isPol = Boolean(state.currentArticle && state.currentArticle.is_political);
+      closeArticleReader();
+      openFaroDrawer(isPol ? "Impacto político y macro en cripto" : "Metodología del semáforo de riesgo");
+    });
+
+    // Perfil de riesgo (acceso bajo demanda desde header)
+    els.btnOpenGuide.addEventListener("click", () => openGuideModal(false));
     els.guideModalClose.addEventListener("click", closeGuideModal);
     els.guideSkipBtn.addEventListener("click", closeGuideModal);
     els.guideDoneBtn.addEventListener("click", closeGuideModal);
@@ -2086,7 +2648,7 @@
       });
     });
 
-    // Radar: filtros y ordenamiento (acotado exclusivamente a #radar-controls)
+    // Radar (acotado exclusivamente a #radar-controls)
     els.btnRefreshTrending.addEventListener("click", () => loadTrending(true));
     els.trendingRetryBtn.addEventListener("click", () => loadTrending(true));
     document.querySelectorAll("#radar-controls .filter-pill").forEach((pill) => {
@@ -2102,7 +2664,7 @@
       renderFilteredTrending();
     });
 
-    // Noticias: filtros y búsqueda
+    // Noticias
     els.btnRefreshNews.addEventListener("click", () => loadNews(true));
     els.newsRetryBtn.addEventListener("click", () => loadNews(true));
     els.btnNewsOpenAlerts.addEventListener("click", openNotifDrawer);
@@ -2128,11 +2690,8 @@
 
     // Notificaciones
     els.btnNotifications.addEventListener("click", () => {
-      if (state.notifOpen) {
-        closeNotifDrawer();
-      } else {
-        openNotifDrawer();
-      }
+      if (state.notifOpen) closeNotifDrawer();
+      else openNotifDrawer();
     });
     els.notifCloseBtn.addEventListener("click", closeNotifDrawer);
     els.notifBackdrop.addEventListener("click", closeNotifDrawer);
@@ -2175,10 +2734,7 @@
     });
 
     // Faro flotante
-    els.faroFab.addEventListener("click", () => {
-      if (state.notifOpen) closeNotifDrawer();
-      openFaroDrawer();
-    });
+    els.faroFab.addEventListener("click", () => openFaroDrawer());
     els.faroCloseBtn.addEventListener("click", closeFaroDrawer);
     els.faroBackdrop.addEventListener("click", closeFaroDrawer);
     els.faroQTabCoin.addEventListener("click", () => setFaroQuickTab("coin"));
@@ -2191,11 +2747,14 @@
       askFaro(val);
     });
 
+    // Escape global
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
         hideTooltip();
         closeSearchDropdown();
-        if (!els.guideModalBackdrop.classList.contains("hidden")) {
+        if (state.articleModalOpen) {
+          closeArticleReader();
+        } else if (!els.guideModalBackdrop.classList.contains("hidden")) {
           closeGuideModal();
         } else if (state.notifOpen) {
           closeNotifDrawer();
@@ -2207,15 +2766,17 @@
   }
 
   function init() {
+    initTheme();
     bindEvents();
     bindTooltips();
     renderFaroQuickButtons();
     loadNotificationStorage();
     setupPWA();
     loadHistory();
+    loadMarketTop50(false);
     loadEventsForNotifications(false);
 
-    // Revisar eventos nuevos cada 5 minutos mientras la app está abierta
+    // Sondeo de eventos nuevos cada 5 minutos
     setInterval(() => loadEventsForNotifications(true), 5 * 60 * 1000);
 
     state.profile = loadSavedProfile();
@@ -2223,10 +2784,6 @@
 
     if (window.location.hash === "#noticias") {
       switchTab("noticias");
-    }
-
-    if (!state.profile) {
-      openGuideModal(true);
     }
   }
 

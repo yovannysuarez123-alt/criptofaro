@@ -1,6 +1,6 @@
-/* CriptoFaro Service Worker — Shell estático + soporte de clic en notificaciones */
+/* CriptoFaro Service Worker v4 — Shell estático + soporte de notificaciones */
 
-const CACHE_NAME = "criptofaro-shell-v3";
+const CACHE_NAME = "criptofaro-shell-v5";
 const SHELL_ASSETS = [
   "/",
   "/static/styles.css",

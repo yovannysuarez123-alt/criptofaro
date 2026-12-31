@@ -564,6 +564,57 @@ class CoinGeckoClient:
         items = await self.get_multiple_coins_details([coin_id])
         return items[0]
 
+    async def get_top_market_coins(self, limit: int = 50) -> tuple[list[dict[str, Any]], bool]:
+        """Obtiene el Top N de criptomonedas por capitalización en 1 sola llamada y precalienta la caché."""
+        safe_limit = max(10, min(limit, 100))
+        cache_key = f"market_top:{safe_limit}"
+        hit, cached_data = self._get_cached(cache_key)
+        if hit:
+            return cached_data, True
+
+        coins_out: list[dict[str, Any]] = []
+        try:
+            payload = await self._request_json(
+                "/coins/markets",
+                params={
+                    "vs_currency": "usd",
+                    "order": "market_cap_desc",
+                    "per_page": safe_limit,
+                    "page": 1,
+                    "sparkline": "true",
+                    "price_change_percentage": "24h,7d,30d",
+                },
+            )
+            if isinstance(payload, list):
+                for item in payload:
+                    if isinstance(item, dict) and item.get("id"):
+                        norm = self._normalize_market_item(item)
+                        self._set_cached(f"coin:{norm['id'].lower()}", norm)
+                        coins_out.append(norm)
+        except (RateLimitError, MarketClientError):
+            if cache_key in self._stale_cache:
+                return self._stale_cache[cache_key], True
+            # Respaldo en vivo con el Top N de CoinPaprika
+            try:
+                tickers = await self._get_paprika_tickers()
+                reverse_cg = {v: k for k, v in _CG_TO_PAPRIKA_ID.items()}
+                ranked = [t for t in tickers if isinstance(t, dict) and (t.get("rank") or 0) > 0]
+                ranked.sort(key=lambda t: int(t.get("rank") or 99999))
+                for t in ranked[:safe_limit]:
+                    tid = str(t.get("id") or "").lower()
+                    cg_id = reverse_cg.get(tid, _slugify(str(t.get("name") or "")) or tid)
+                    norm = self._normalize_paprika_ticker(t, cg_id)
+                    self._set_cached(f"coin:{cg_id}", norm)
+                    coins_out.append(norm)
+            except Exception:
+                pass
+            if not coins_out:
+                raise
+
+        if coins_out:
+            self._set_cached(cache_key, coins_out)
+        return coins_out, False
+
     async def get_trending_coins(self) -> tuple[list[dict[str, Any]], bool]:
         """Consulta /search/trending de CoinGecko con caché de 5 min."""
         cache_key = "trending"

@@ -354,6 +354,52 @@ async def consultar_asistente(body: ConsultaRequest) -> dict[str, Any]:
     }
 
 
+@app.get("/api/mercado")
+async def obtener_mercado_top(
+    limite: int = Query(default=50, ge=10, le=100, description="Cantidad de criptomonedas principales"),
+) -> dict[str, Any]:
+    coins_raw, cached = await market_client.get_top_market_coins(limit=limite)
+    items: list[dict[str, Any]] = []
+    for c in coins_raw:
+        risk = evaluate_risk(
+            market_cap_rank=c.get("market_cap_rank"),
+            price_change_percentage_24h=c.get("price_change_percentage_24h"),
+            price_change_percentage_30d=c.get("price_change_percentage_30d"),
+            total_volume_usd=c.get("total_volume_usd"),
+            market_cap_usd=c.get("market_cap_usd"),
+            ath_change_percentage=c.get("ath_change_percentage"),
+            coin_name=c.get("name") or "Activo",
+        )
+        items.append(
+            {
+                "id": c["id"],
+                "name": c["name"],
+                "symbol": c["symbol"],
+                "image": c.get("image", ""),
+                "market_cap_rank": c.get("market_cap_rank"),
+                "price_usd": c.get("price_usd"),
+                "market_cap_usd": c.get("market_cap_usd"),
+                "total_volume_usd": c.get("total_volume_usd"),
+                "price_change_percentage_24h": c.get("price_change_percentage_24h"),
+                "price_change_percentage_7d": c.get("price_change_percentage_7d"),
+                "price_change_percentage_30d": c.get("price_change_percentage_30d"),
+                "ath_change_percentage": c.get("ath_change_percentage"),
+                "sparkline_7d": c.get("sparkline_7d", []),
+                "risk_color": risk["color"],
+                "risk_label": risk["label"],
+                "risk_score": risk["score"],
+                "risk_percentage": risk["risk_percentage"],
+            }
+        )
+
+    return {
+        "coins": items,
+        "count": len(items),
+        "cached": cached,
+        "disclaimer": EDUCATIONAL_DISCLAIMER,
+    }
+
+
 @app.get("/api/noticias")
 async def obtener_noticias(
     categoria: str = Query(
@@ -361,7 +407,7 @@ async def obtener_noticias(
         description="todas | cripto | politica | evento | alto_impacto",
     ),
     moneda: Optional[str] = Query(default=None, max_length=60, description="Filtrar por moneda o tema"),
-    limite: int = Query(default=20, ge=1, le=40),
+    limite: int = Query(default=50, ge=1, le=80),
     refresh: bool = Query(default=False),
 ) -> dict[str, Any]:
     return await news_client.get_filtered_news(
@@ -372,9 +418,20 @@ async def obtener_noticias(
     )
 
 
+@app.get("/api/noticias/{news_id}")
+async def obtener_detalle_noticia(news_id: str) -> dict[str, Any]:
+    detail = await news_client.get_article_detail(news_id=news_id, market_client=market_client)
+    if not detail:
+        raise HTTPException(
+            status_code=404,
+            detail="No encontramos esa noticia en el feed reciente. Actualiza las noticias e inténtalo de nuevo.",
+        )
+    return detail
+
+
 @app.get("/api/eventos")
 async def obtener_eventos_notificaciones(
-    limite: int = Query(default=12, ge=1, le=25),
+    limite: int = Query(default=15, ge=1, le=25),
     refresh: bool = Query(default=False),
 ) -> dict[str, Any]:
     return await news_client.get_crypto_events_notifications(

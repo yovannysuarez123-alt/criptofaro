@@ -87,52 +87,71 @@ _OBJETIVO_MAP: dict[str, str] = {
     "explorar proyectos nuevos con cuidado": "nuevos",
 }
 
-# Explicaciones sencillas para monedas muy conocidas (sin perder el enfoque educativo general)
+# Descripciones ejecutivas y claras para los activos de mayor capitalización
 _PLAIN_COIN_STORIES: dict[str, str] = {
     "bitcoin": (
-        "Imagina un libro de cuentas gigante que miles de computadoras revisan al mismo tiempo "
-        "y nadie puede falsificar. Bitcoin fue la primera moneda digital de este tipo y muchos la "
-        "comparan con un 'oro digital' porque solo existirán 21 millones de unidades."
+        "Red descentralizada pionera basada en prueba de trabajo (Proof of Work) y emisión máxima "
+        "fija de 21 millones de unidades. Actúa como referencia principal de liquidez y reserva digital "
+        "dentro del ecosistema cripto."
     ),
     "ethereum": (
-        "Si Bitcoin es como una calculadora para enviar valor digital, Ethereum es como un "
-        "teléfono inteligente gigante donde la gente construye aplicaciones y acuerdos automáticos "
-        "(llamados contratos inteligentes). Su moneda, Ether, sirve para pagar el uso de esa red."
+        "Infraestructura líder de contratos inteligentes y aplicaciones descentralizadas (DeFi, stablecoins "
+        "y tokenización). Su activo nativo, Ether (ETH), se utiliza para liquidar comisiones de red y "
+        "asegurar el consenso."
     ),
     "solana": (
-        "Solana funciona como una autopista digital pensada para que miles de aplicaciones y "
-        "transferencias pasen muy rápido y con comisiones bajas. Compite con otras redes grandes, "
-        "por eso su precio suele moverse con más energía."
+        "Blockchain de capa 1 diseñada para alto rendimiento de transacciones y comisiones reducidas, "
+        "con fuerte actividad en finanzas descentralizadas y mercados en cadena. Suele mostrar mayor "
+        "beta y amplitud de movimiento que Bitcoin."
     ),
-    "dogecoin": (
-        "Nació en 2013 como una broma inspirada en un meme de un perrito y terminó reuniendo "
-        "una comunidad enorme en internet. Su precio suele depender más de la conversación en redes "
-        "sociales que de una tecnología compleja."
-    ),
-    "pepe": (
-        "Es una 'memecoin', es decir, una moneda nacida alrededor de un chiste viral de internet. "
-        "No tiene un producto tradicional detrás: su precio sube o se desploma según el entusiasmo "
-        "momentáneo en redes sociales."
-    ),
-    "cardano": (
-        "Es una red digital creada para ejecutar aplicaciones y acuerdos automáticos, que se caracteriza "
-        "por avanzar paso a paso basándose en estudios académicos antes de lanzar cambios."
+    "binancecoin": (
+        "Activo nativo del ecosistema BNB Chain, utilizado para comisiones de red y servicios dentro "
+        "de su infraestructura de intercambio y contratos inteligentes."
     ),
     "ripple": (
-        "XRP fue diseñada para mover dinero entre bancos y países en pocos segundos y con bajo costo, "
-        "buscando ser una alternativa rápida a las transferencias internacionales lentas."
+        "XRP es el activo nativo del XRP Ledger, enfocado en liquidación rápida de pagos transfronterizos "
+        "y transferencia de liquidez institucional con bajo costo operativo."
+    ),
+    "dogecoin": (
+        "Criptomoneda surgida en 2013 a partir de cultura de internet (memecoin) con alta liquidez "
+        "minorista. Su cotización suele responder con mayor sensibilidad a flujos especulativos y "
+        "catalizadores mediáticos."
+    ),
+    "pepe": (
+        "Token de tipo memecoin sobre Ethereum cuya dinámica de precio depende principalmente de la "
+        "liquidez especulativa y el sentimiento de corto plazo, sin flujo de caja subyacente."
+    ),
+    "cardano": (
+        "Red de contratos inteligentes de prueba de participación (Proof of Stake) orientada a desarrollo "
+        "formal y gobernanza en cadena con actualizaciones escalonadas."
     ),
     "tether": (
-        "Tether (USDT) es una 'moneda estable' (stablecoin): su objetivo es valer siempre cerca de "
-        "1 dólar estadounidense para evitar las subidas y bajadas fuertes del resto del mercado cripto."
+        "Tether (USDT) es una moneda estable (stablecoin) diseñada para mantener paridad 1:1 con el "
+        "dólar estadounidense; se emplea como liquidez base y unidad de cuenta en exchanges."
     ),
     "usd-coin": (
-        "USD Coin (USDC) es una 'moneda estable' pensada para mantener su valor muy cerca de 1 dólar, "
-        "usada habitualmente como refugio temporal o medio de pago dentro del ecosistema cripto."
+        "USD Coin (USDC) es una stablecoin regulada respaldada por reservas en dólares y bonos del "
+        "Tesoro de corto plazo, orientada a mantener paridad estable con el dólar."
     ),
     "chainlink": (
-        "Chainlink actúa como un 'puente de mensajería' que lleva información del mundo real "
-        "(como precios o resultados) hacia programas que corren dentro de redes cripto."
+        "Red descentralizada de oráculos que conecta contratos inteligentes con datos externos de "
+        "mercado, precios e infraestructura financiera tradicional."
+    ),
+    "avalanche-2": (
+        "Plataforma de contratos inteligentes de capa 1 con arquitectura de subredes pensada para "
+        "finanzas descentralizadas e implementaciones institucionales."
+    ),
+    "tron": (
+        "Red blockchain de alto volumen de transacciones ampliamente utilizada para liquidación y "
+        "transferencia de monedas estables como USDT."
+    ),
+    "sui": (
+        "Blockchain de capa 1 orientada a baja latencia y ejecución paralela de activos digitales "
+        "y contratos inteligentes."
+    ),
+    "the-open-network": (
+        "Red descentralizada (TON) integrada con el ecosistema de mensajería Telegram para pagos "
+        "y aplicaciones ligeras."
     ),
 }
 
@@ -416,11 +435,13 @@ def answer_question(
     norm = _normalize(tema)
     coin = _extract_coin_fields(coin_context)
 
-    # 1. Pregunta contextual: explicar como si tuviera 12 años
+    # 1. Pregunta contextual: resumen ejecutivo del activo
     if (
         "12 anos" in norm
         or "como si tuviera" in norm
         or "explicame esta moneda" in norm
+        or "resumen ejecutivo" in norm
+        or "resumen de este activo" in norm
         or norm == "explicar_12"
     ):
         if not coin:
@@ -433,51 +454,52 @@ def answer_question(
 
         if not story:
             cats = [c for c in coin["categories"] if isinstance(c, str) and c.strip()][:2]
-            cat_hint = f" Está ligada al mundo de {', '.join(cats)}." if cats else ""
+            cat_hint = f" Pertenece al segmento de {', '.join(cats)}." if cats else ""
             story = (
-                f"{name}{sym} es una moneda digital que funciona en internet sin depender de un banco "
-                f"tradicional.{cat_hint} Su valor cambia cada minuto según cuánta gente la quiera usar "
-                "o intercambiar en ese instante."
+                f"{name}{sym} es un activo digital descentralizado que cotiza 24/7 en mercados globales.{cat_hint} "
+                "Su valoración fluctúa en tiempo real según liquidez, demanda institucional y sentimiento de mercado."
             )
 
         if rank is not None and rank <= 30:
             size_analogy = (
-                f"En tamaño, ocupa el puesto #{rank}: imagina que es una de las tiendas más grandes "
-                "y conocidas de toda una ciudad."
+                f"Capitalización consolidada (puesto #{rank}): forma parte de los 30 activos más grandes "
+                "y líquidos del ecosistema."
             )
         elif rank is not None and rank <= 150:
             size_analogy = (
-                f"En tamaño, ocupa el puesto #{rank}: es como un negocio mediano conocido en su barrio, "
-                "más pequeño que los gigantes del mercado."
+                f"Capitalización intermedia (puesto #{rank}): activo reconocido pero con mayor sensibilidad "
+                "a cambios de liquidez que los líderes del Top 30."
             )
         else:
-            rank_txt = f"#{rank}" if rank else "fuera de los primeros puestos"
+            rank_txt = f"#{rank}" if rank else "fuera del ranking principal"
             size_analogy = (
-                f"En tamaño está en el puesto {rank_txt}: imagina un puesto callejero nuevo que recién "
-                "empieza; puede llamar mucho la atención un día y quedar vacío al siguiente."
+                f"Capitalización reducida o emergente ({rank_txt}): activos de este rango suelen presentar "
+                "alta volatilidad y menor profundidad de mercado."
             )
 
         return {
-            "titulo": f"{name}{sym} explicado en simple",
-            "respuesta": f"{story} Hoy cuesta alrededor de {_format_price(coin['price_usd'])}.",
+            "titulo": f"Resumen ejecutivo · {name}{sym}",
+            "respuesta": f"{story} Cotización actual: {_format_price(coin['price_usd'])}.",
             "puntos_clave": [
                 size_analogy,
-                f"Su semáforo actual está en {coin['color'] or 'evaluación'} ({coin['label'] or 'ver detalle'}).",
-                "Recuerda: que una moneda sea famosa o barata por unidad no significa que sea fácil ni segura.",
+                f"Índice de riesgo actual: {coin['color'] or 'en evaluación'} ({coin['label'] or 'ver desglose'}).",
+                "El precio unitario por moneda no refleja el tamaño ni la solidez del proyecto; revisa siempre capitalización y liquidez.",
             ],
-            "recordatorio": "Si algo no lo entiendes en dos frases, tómate tu tiempo antes de arriesgar dinero.",
+            "recordatorio": "Evalúa capitalización, liquidez y volatilidad antes de sacar conclusiones sobre cualquier activo.",
             "sugerencias": [
-                "¿Por qué tiene este color en el semáforo?",
-                "¿Qué significa su movimiento de los últimos 30 días?",
-                "¿Qué debo revisar antes de arriesgar dinero aquí?",
+                "Desglose del índice de riesgo",
+                "Lectura de tendencia a 30 días",
+                "Factores clave antes de exponerse",
             ],
         }
 
-    # 2. Pregunta contextual: ¿Por qué tiene este color en el semáforo?
+    # 2. Pregunta contextual: desglose del semáforo de riesgo
     if (
         "este color" in norm
         or "por que tiene" in norm
         or "color en el semaforo" in norm
+        or "desglose" in norm
+        or "indice de riesgo" in norm
         or norm == "porque_color"
     ):
         if not coin:
@@ -488,31 +510,32 @@ def answer_question(
         score = coin["score"]
         max_score = coin["max_score"]
         pct = coin["risk_percentage"]
-        reasons = coin["reasons"] or ["Evaluamos su tamaño, volatilidad, liquidez y caída desde su máximo histórico."]
+        reasons = coin["reasons"] or ["Se evalúan capitalización, volatilidad, liquidez y distancia al ATH."]
 
         intro = (
-            f"{name} obtuvo semáforo {color} ({coin['label'] or ''}) con {score} de {max_score} puntos "
-            f"de riesgo ({pct}% en el medidor). Ese color sale de cuatro señales concretas del mercado:"
+            f"{name} registra clasificación {color} ({coin['label'] or ''}) con {score} de {max_score} puntos "
+            f"({pct}% en el índice visual), calculada sobre cuatro factores objetivos:"
         )
         return {
-            "titulo": f"Por qué {name} está en {color}",
+            "titulo": f"Desglose del riesgo · {name} ({color})",
             "respuesta": intro,
             "puntos_clave": reasons[:4],
             "recordatorio": (
-                "Incluso el color VERDE significa 'riesgo moderado dentro de cripto', nunca 'cero riesgo'."
+                "Una clasificación VERDE indica riesgo moderado relativo al mercado cripto, nunca ausencia de riesgo."
             ),
             "sugerencias": [
-                "¿Qué significa su movimiento de los últimos 30 días?",
-                "¿Qué debo revisar antes de arriesgar dinero aquí?",
-                "¿Qué significa cada color del semáforo?",
+                "Lectura de tendencia a 30 días",
+                "Factores clave antes de exponerse",
+                "Metodología del semáforo de riesgo",
             ],
         }
 
-    # 3. Pregunta contextual: ¿Qué significa su movimiento de los últimos 30 días?
+    # 3. Pregunta contextual: tendencia 30 días
     if (
         "30 dias" in norm
         or "ultimos 30" in norm
         or "movimiento" in norm
+        or "tendencia" in norm
         or norm == "movimiento_30d"
     ):
         if not coin:
@@ -524,64 +547,64 @@ def answer_question(
 
         if ch30 is None:
             respuesta = (
-                f"CoinGecko no entregó el dato exacto de los últimos 30 días para {name}. "
-                "Cuando falta historial mensual, suele ser señal de que la moneda es muy nueva o "
-                "tiene pocos registros públicos."
+                f"No hay registro completo de variación a 30 días para {name}. "
+                "La falta de histórico mensual es frecuente en activos recientes o con poca cobertura de mercado."
             )
             puntos = [
-                f"En las últimas 24 horas se movió {ch24:+.1f}%." if ch24 is not None else "Tampoco hay dato claro de 24h.",
-                "Sin historial de varios meses es mucho más difícil juzgar cómo se comporta en momentos difíciles.",
+                f"Variación en 24 horas: {ch24:+.1f}%." if ch24 is not None else "Sin dato reciente de 24h.",
+                "Sin serie histórica suficiente resulta más difícil medir su comportamiento bajo estrés de mercado.",
             ]
         else:
-            direction = "subió" if ch30 > 0 else ("bajó" if ch30 < 0 else "se mantuvo casi igual")
+            direction = "avanzó" if ch30 > 0 else ("retrocedió" if ch30 < 0 else "se mantuvo estable")
             abs30 = abs(ch30)
             if abs30 >= 45:
                 intensity = (
-                    "Eso es un sacudón enorme: en solo un mes cambió casi la mitad (o más) de su valor. "
-                    "Tanto las subidas violentas como las caídas fuertes indican altísima volatilidad."
+                    "Corresponde a una volatilidad extrema: variaciones cercanas o superiores al 45% mensual "
+                    "implican riesgo elevado de reversiones bruscas en cualquier dirección."
                 )
             elif abs30 >= 25:
                 intensity = (
-                    "Es un movimiento fuerte, muy común en criptomonedas medianas o en momentos de nerviosismo. "
-                    "Significa que el precio puede cambiar de rumbo rápido."
+                    "Refleja una volatilidad elevada, habitual en fases de rotación de liquidez o activos medianos."
                 )
             else:
                 intensity = (
-                    "Para los estándares del mundo cripto, es un movimiento relativamente tranquilo, "
-                    "aunque igual es mucho más movido que una cuenta bancaria tradicional."
+                    "Representa un rango mensual moderado para criptoactivos, aunque sigue siendo superior "
+                    "al de instrumentos tradicionales de renta fija o acciones defensivas."
                 )
 
             example_100 = round(100 * (1 + ch30 / 100), 2)
             respuesta = (
-                f"En los últimos 30 días, {name} {direction} un {abs30:.1f}% ({ch30:+.1f}%). {intensity}"
+                f"En los últimos 30 días, {name} {direction} {abs30:.1f}% ({ch30:+.1f}%). {intensity}"
             )
             puntos = [
-                f"Ejemplo sencillo: $100 USD hace un mes hoy equivaldrían aproximadamente a ${example_100:.2f} USD.",
+                f"Referencia práctica: $100.00 USD hace 30 días equivaldrían hoy a ~${example_100:.2f} USD.",
                 (
-                    f"En las últimas 24 horas su cambio fue de {ch24:+.1f}%."
+                    f"Variación en las últimas 24 horas: {ch24:+.1f}%."
                     if ch24 is not None
-                    else "Dato de las últimas 24 horas no disponible."
+                    else "Variación de 24 horas no disponible."
                 ),
-                "Un mes de subida no garantiza que siga subiendo, y un mes de caída no garantiza que rebote.",
+                "El rendimiento pasado en una ventana de 30 días no anticipa la dirección futura del precio.",
             ]
 
         return {
-            "titulo": f"Lectura de los últimos 30 días en {name}",
+            "titulo": f"Lectura de tendencia 30d · {name}",
             "respuesta": respuesta,
             "puntos_clave": puntos,
-            "recordatorio": "La volatilidad mide qué tan fuerte se agita el precio, hacia arriba o hacia abajo.",
+            "recordatorio": "La volatilidad mide la amplitud de las variaciones, tanto al alza como a la baja.",
             "sugerencias": [
-                "¿Qué debo revisar antes de arriesgar dinero aquí?",
-                "¿Por qué tiene este color en el semáforo?",
-                "Diccionario rápido sin palabras raras",
+                "Factores clave antes de exponerse",
+                "Desglose del índice de riesgo",
+                "Glosario de métricas financieras",
             ],
         }
 
-    # 4. Pregunta contextual: ¿Qué debo revisar antes de arriesgar dinero aquí?
+    # 4. Pregunta contextual: factores clave de debida diligencia
     if (
         "revisar" in norm
         or "antes de arriesgar" in norm
         or "arriesgar dinero" in norm
+        or "factores clave" in norm
+        or "exponerse" in norm
         or norm == "antes_de_arriesgar"
     ):
         if not coin:
@@ -593,129 +616,129 @@ def answer_question(
         liq = coin["liquidity_ratio"]
 
         checklist = [
-            "Presupuesto intocable: asegúrate de que jamás sea dinero de comida, vivienda, deudas o emergencias.",
+            "Gestión de capital: evalúa únicamente capital prescindible que no comprometa liquidez personal ni obligaciones esenciales.",
             (
-                f"Tamaño real: {name} está en el puesto #{rank}. Cuanto más alto es el número de ranking, mayor la fragilidad."
+                f"Escala de mercado: {name} ocupa el puesto #{rank}. A menor ranking, mayor fragilidad ante salidas de volumen."
                 if rank
-                else f"Tamaño real: {name} no tiene un puesto consolidado en el ranking principal; extrema la precaución."
+                else f"Escala de mercado: {name} no figura en el ranking principal; exige máxima cautela operativa."
             ),
             (
-                f"Liquidez diaria: hoy mueve {liq * 100:.2f}% de su tamaño total en 24h. Por debajo del 1% cuesta más salir sin mover el precio."
+                f"Profundidad diaria: rota {liq * 100:.2f}% de su capitalización en 24h. Por debajo de 1% aumenta el riesgo de deslizamiento de precio."
                 if liq is not None
-                else "Liquidez: verifica que tenga actividad real en plataformas reconocidas y no solo promesas."
+                else "Liquidez: verifica volumen real en mercados consolidados antes de valorar la estabilidad del precio."
             ),
             (
-                f"Historial desde su pico (ATH): está {abs(ath_change):.1f}% debajo de su máximo histórico; revisa por qué cayó."
+                f"Drawdown histórico: cotiza {abs(ath_change):.1f}% por debajo de su máximo histórico (ATH); conviene investigar el motivo de la caída."
                 if ath_change is not None and ath_change <= -50
-                else "Fuentes independientes: busca quién creó el proyecto y desconfía de grupos que presionan con urgencia."
+                else "Verificación independiente: contrasta documentación oficial, equipo y auditorías en fuentes primarias."
             ),
         ]
 
         return {
-            "titulo": f"Lista de verificación educativa para {name}",
+            "titulo": f"Factores de evaluación · {name}",
             "respuesta": (
-                f"Antes de arriesgar dinero en {name} (semáforo {coin['color'] or 'en evaluación'}), "
-                "hazte estas 4 preguntas con total calma. Nadie debería apurarte."
+                f"Puntos clave de análisis objetivo para {name} (clasificación {coin['color'] or 'en revisión'}):"
             ),
             "puntos_clave": checklist,
             "recordatorio": EDUCATIONAL_DISCLAIMER,
             "sugerencias": [
-                "¿Cómo evito caer en estafas?",
-                "Explícame esta moneda como si tuviera 12 años",
-                "¿Por qué los proyectos nuevos son tan riesgosos?",
+                "Seguridad y verificación de activos",
+                "Resumen ejecutivo de este activo",
+                "Riesgos en activos emergentes",
             ],
         }
 
-    # 5. Pregunta general: ¿Cómo evito caer en estafas?
-    if "estafa" in norm or "scam" in norm or "fraude" in norm or "seguridad" in norm:
+    # 5. Pregunta general: seguridad y prevención de fraudes
+    if "estafa" in norm or "scam" in norm or "fraude" in norm or "seguridad" in norm or "verificacion" in norm:
         return {
-            "titulo": "Escudo anti-estafas para principiantes",
+            "titulo": "Seguridad operativa y prevención de fraudes",
             "respuesta": (
-                "La mayoría de estafas en cripto no usan hackeos complicados: aprovechan la prisa, "
-                "la ilusión de dinero fácil o el engaño por mensajes privados."
+                "La mayoría de las pérdidas por fraude en criptoactivos provienen de ingeniería social, "
+                "enlaces falsificados y promesas de rendimientos garantizados."
             ),
             "puntos_clave": [
-                "Regla #1: Si alguien te promete ganancias seguras, diarias o 'duplicar tu dinero', es estafa al 100%.",
-                "Nunca compartas tu frase secreta (12 o 24 palabras) ni tus contraseñas: ningún soporte real te las pedirá jamás.",
-                "Desconfía de desconocidos en WhatsApp, Telegram o redes sociales que ofrecen 'ayudarte a invertir' o enviarte enlaces raros.",
-                "Verifica siempre el nombre oficial de la moneda y la dirección web exacta antes de hacer clic en cualquier sitio.",
+                "Rendimientos fijos o garantizados: cualquier propuesta que prometa retornos asegurados en cripto carece de sustento real.",
+                "Custodia de credenciales: jamás entregues frases semilla (12 o 24 palabras) ni claves privadas a terceros o supuestos soportes.",
+                "Verificación de dominios y contratos: confirma siempre las URLs oficiales y evita operar mediante mensajes privados no solicitados.",
+                "Diversificación operativa: revisa liquidez y antigüedad del activo en fuentes públicas independientes.",
             ],
-            "recordatorio": "CriptoFaro nunca te pedirá contraseñas, llaves privadas ni transferencias de dinero.",
+            "recordatorio": "CriptoFaro es solo lectura: nunca solicita contraseñas, llaves privadas ni fondos.",
             "sugerencias": [
-                "¿Por qué los proyectos nuevos son tan riesgosos?",
-                "¿Qué significa cada color del semáforo?",
-                "Diccionario rápido sin palabras raras",
+                "Riesgos en activos emergentes",
+                "Metodología del semáforo de riesgo",
+                "Glosario de métricas financieras",
             ],
         }
 
-    # 6. Pregunta general: ¿Por qué los proyectos nuevos son tan riesgosos?
-    if "proyectos nuevos" in norm or "emergentes" in norm or "tendencia" in norm or "riesgosos" in norm:
+    # 6. Pregunta general: riesgos en proyectos nuevos / emergentes
+    if "proyectos nuevos" in norm or "emergentes" in norm or "riesgosos" in norm:
         return {
-            "titulo": "Por qué los proyectos nuevos conllevan tanto riesgo",
+            "titulo": "Perfil de riesgo en activos emergentes",
             "respuesta": (
-                "Cada día nacen cientos de criptomonedas nuevas. Aunque algunas suenan emocionantes "
-                "y aparecen en tendencias, la gran mayoría pierde casi todo su valor con el tiempo."
+                "Los proyectos de reciente lanzamiento concentran la mayor parte de la volatilidad extrema "
+                "del sector y presentan una tasa elevada de pérdida de liquidez."
             ),
             "puntos_clave": [
-                "Poca historia: al tener pocos días o meses, nadie sabe cómo reaccionarán cuando pase la moda inicial.",
-                "Poca liquidez: cuando entra mucha gente de golpe el precio sube rápido, pero si intentan salir a la vez se desploma en minutos.",
-                "Estar en tendencia NO es señal de calidad: a veces una moneda es tendencia solo por un meme, un rumor o una caída brusca.",
-                "Muchos proyectos se abandonan o son creados por equipos anónimos sin responsabilidad alguna.",
+                "Histórico limitado: sin varios ciclos de mercado es difícil evaluar su resiliencia en escenarios bajistas.",
+                "Liquidez superficial: flujos relativamente pequeños pueden provocar variaciones abruptas de precio.",
+                "Tendencia no equivale a solidez: la atención social suele responder a especulación de corto plazo, no a fundamentos.",
+                "Riesgo de ejecución y gobernanza: muchos proyectos nuevos carecen de auditorías completas o equipos verificables.",
             ],
-            "recordatorio": "Observar proyectos nuevos sirve para aprender, pero requiere el máximo nivel de cautela.",
+            "recordatorio": "Analiza el Radar como monitor de actividad y volatilidad, nunca como señal automática.",
             "sugerencias": [
-                "¿Cómo evito caer en estafas?",
-                "¿Qué significa cada color del semáforo?",
-                "Diccionario rápido sin palabras raras",
+                "Seguridad y verificación de activos",
+                "Metodología del semáforo de riesgo",
+                "Glosario de métricas financieras",
             ],
         }
 
-    # 7. Pregunta general: ¿Qué significa cada color del semáforo?
-    if "cada color" in norm or "colores" in norm or "semaforo" in norm:
+    # 7. Pregunta general: metodología del semáforo
+    if "cada color" in norm or "colores" in norm or "semaforo" in norm or "metodologia" in norm:
         return {
-            "titulo": "Cómo leer el Semáforo de Riesgo de CriptoFaro",
+            "titulo": "Metodología del Semáforo de Riesgo",
             "respuesta": (
-                "Nuestro semáforo evalúa 4 datos reales del mercado (tamaño, volatilidad, liquidez "
-                "y caída desde su máximo histórico) en una escala de 0 a 8 puntos."
+                "El índice evalúa 4 variables públicas de mercado (ranking de capitalización, volatilidad 24h/30d, "
+                "ratio de liquidez y caída desde ATH) en una escala transparente de 0 a 8 puntos."
             ),
             "puntos_clave": [
-                "VERDE (0 a 1 punto — Riesgo moderado dentro de cripto): moneda grande y con movimiento más controlado. Ojo: igual puede bajar bastante.",
-                "AMARILLO (2 a 3 puntos — Precaución): combina señales de alerta como saltos visibles de precio, tamaño mediano o baja liquidez.",
-                "ROJO (4 a 8 puntos — Riesgo muy alto): reúne varias alertas fuertes a la vez; sus subidas y caídas pueden ser extremas.",
-                "La barra de porcentaje (10% a 100%) resume esos puntos para que veas de un vistazo qué tan exigente es el riesgo.",
+                "VERDE (0–1 pt · Riesgo moderado en cripto): activos de gran capitalización con volatilidad contenida y liquidez sólida.",
+                "AMARILLO (2–3 pts · Precaución): señales mixtas por tamaño intermedio, variaciones notables o retrocesos acumulados.",
+                "ROJO (4–8 pts · Riesgo muy alto): concurrencia de factores de fragilidad como baja capitalización, saltos extremos o desplome >80% desde ATH.",
+                "El porcentaje visual (10% a 100%) normaliza el puntaje para comparar activos de forma homogénea.",
             ],
-            "recordatorio": "Ningún color del semáforo te dice qué hacer con tu dinero; solo traduce riesgos visibles.",
+            "recordatorio": "Es una métrica descriptiva de riesgo estructural, no una recomendación de inversión.",
             "sugerencias": [
-                "Diccionario rápido sin palabras raras",
-                "¿Cómo evito caer en estafas?",
-                "¿Por qué los proyectos nuevos son tan riesgosos?",
+                "Glosario de métricas financieras",
+                "Impacto político y macro en cripto",
+                "Seguridad y verificación de activos",
             ],
         }
 
-    # 8. Pregunta general: Diccionario rápido sin palabras raras
+    # 8. Pregunta general: glosario de métricas
     if (
         "diccionario" in norm
         or "palabras raras" in norm
         or "glosario" in norm
+        or "metricas" in norm
         or any(term in norm for term in ("volatilidad", "liquidez", "capitalizacion", "ranking", "ath"))
     ):
         return {
-            "titulo": "Diccionario rápido en español cotidiano",
+            "titulo": "Glosario esencial de métricas de mercado",
             "respuesta": (
-                "Aquí tienes las 5 palabras que más se repiten en cripto, explicadas en una sola frase:"
+                "Definiciones concisas de las variables que estructuran el análisis de CriptoFaro:"
             ),
             "puntos_clave": [
-                "Volatilidad: qué tan rápido y brusco sube o baja el precio (como una montaña rusa).",
-                "Capitalización: el valor total de todas las unidades de una moneda; te dice qué tan grande es el proyecto.",
-                "Ranking: el puesto de la moneda según su capitalización (#1 es la más grande del mercado).",
-                "Liquidez: qué tan fácil es intercambiar la moneda gracias al dinero que se mueve cada día.",
-                "ATH (Máximo histórico): el precio más alto que alcanzó esa moneda en toda su historia.",
+                "Volatilidad: magnitud de las fluctuaciones de precio en un periodo (24h o 30d); a mayor porcentaje, mayor incertidumbre.",
+                "Capitalización: valor agregado de la oferta circulante multiplicada por el precio actual; mide la escala del proyecto.",
+                "Ranking: posición relativa del activo según su capitalización global (#1 corresponde al mayor activo del mercado).",
+                "Liquidez: relación entre el volumen negociado en 24h y la capitalización; mide la facilidad de intercambio sin alterar el precio.",
+                "ATH (All-Time High): máximo histórico registrado; la distancia porcentual refleja el retroceso acumulado desde ese pico.",
             ],
-            "recordatorio": "También puedes tocar el ícono (?) junto a cada número en la pantalla para recordarlo al instante.",
+            "recordatorio": "Puedes consultar la definición contextual de cada métrica tocando el ícono (?) junto a cada indicador.",
             "sugerencias": [
-                "¿Qué significa cada color del semáforo?",
-                "¿Cómo evito caer en estafas?",
-                "¿Por qué los proyectos nuevos son tan riesgosos?",
+                "Metodología del semáforo de riesgo",
+                "Impacto político y macro en cripto",
+                "Seguridad y verificación de activos",
             ],
         }
 
@@ -739,45 +762,44 @@ def answer_question(
         )
     ):
         return {
-            "titulo": "Cómo afectan las noticias políticas y eventos al mercado cripto",
+            "titulo": "Impacto de noticias políticas y macroeconómicas en cripto",
             "respuesta": (
-                "Aunque las criptomonedas no pertenecen a ningún gobierno, su precio reacciona muy fuerte "
-                "a decisiones políticas, leyes y noticias económicas porque las personas que las usan viven "
-                "en la economía real."
+                "Aunque los criptoactivos operan en redes descentralizadas, su liquidez y valoración "
+                "responden directamente al entorno macroeconómico, la política monetaria y la regulación internacional."
             ),
             "puntos_clave": [
-                "Tasas de interés e inflación (Fed / bancos centrales): cuando las tasas suben o hay miedo económico, muchos participantes reducen riesgo y las cripto suelen bajar juntas.",
-                "Regulación y política (leyes, SEC, impuestos, aranceles): reglas claras suelen dar tranquilidad a largo plazo, mientras que conflictos o prohibiciones generan caídas bruscas.",
-                "Eventos cripto (ETFs, actualizaciones de red, incidentes de seguridad): mueven fuerte a la moneda protagonista y pueden contagiar al resto del mercado.",
-                "Regla práctica: nunca decidas con prisa en los primeros minutos de un titular; abre el Semáforo de Riesgo y mira los datos reales con calma.",
+                "Tasas de interés e inflación (Fed / bancos centrales): condiciones financieras restrictivas encarecen el capital y suelen presionar a la baja a los activos de riesgo.",
+                "Regulación y geopolítica (leyes, SEC, fiscalidad, aranceles): la claridad normativa favorece el flujo institucional, mientras que sanciones o conflictos elevan la volatilidad.",
+                "Catalizadores del sector (ETFs, actualizaciones de protocolo, incidentes de seguridad): impactan primero al activo implicado y luego se propagan por correlación al resto del mercado.",
+                "Criterio operativo: contrasta los titulares de impacto inmediato con la liquidez real, los niveles semanales y el índice de riesgo en la ficha técnica.",
             ],
             "recordatorio": (
-                "Activa la campana de notificaciones arriba para enterarte de eventos clave y noticias políticas en tiempo real."
+                "Puedes activar las alertas en el panel de notificaciones para seguir eventos macro y regulatorios en tiempo real."
             ),
             "sugerencias": [
-                "¿Qué significa cada color del semáforo?",
-                "¿Cómo evito caer en estafas?",
-                "Diccionario rápido sin palabras raras",
+                "Metodología del semáforo de riesgo",
+                "Seguridad y verificación de activos",
+                "Glosario de métricas financieras",
             ],
         }
 
-    # Fallback determinístico amigable para consultas libres
+    # Fallback determinístico para consultas libres
     extra_tip = (
-        f" Ahora mismo tienes abierta la ficha de {coin['name']} (semáforo {coin['color']})."
+        f" Actualmente tienes abierta la ficha de {coin['name']} (índice {coin['color']})."
         if coin
         else ""
     )
     return {
-        "titulo": "Faro está aquí para guiarte paso a paso",
+        "titulo": "Faro · Asistente de análisis de mercado",
         "respuesta": (
-            f"Recibí tu pregunta sobre \"{tema.strip()}\". Soy un asistente educativo con guías "
-            f"estructuradas para explicarte datos reales sin tecnicismos.{extra_tip} "
-            "Elige cualquiera de estos temas rápidos y te lo explico al instante:"
+            f"Consulta registrada: \"{tema.strip()}\". Faro opera con respuestas determinísticas "
+            f"sobre métricas reales de mercado y marcos de evaluación de riesgo.{extra_tip} "
+            "Selecciona uno de los siguientes temas para obtener un desglose directo:"
         ),
         "puntos_clave": [
-            "Puedo traducirte el semáforo y los movimientos de cualquier moneda abierta en pantalla.",
-            "Puedo explicarte cómo impactan las noticias políticas, la Reserva Federal y los eventos cripto.",
-            "Puedo explicarte palabras como volatilidad, liquidez, capitalización, ranking o ATH.",
+            "Desglose del índice de riesgo, liquidez y tendencia a 30 días del activo abierto en pantalla.",
+            "Análisis del impacto de política monetaria, regulación y eventos macro sobre el mercado cripto.",
+            "Definición de indicadores clave: volatilidad, capitalización, ranking, liquidez y ATH.",
         ],
         "recordatorio": EDUCATIONAL_DISCLAIMER,
         "sugerencias": COIN_QUICK_QUESTIONS[:2] + GENERAL_QUICK_QUESTIONS[:2]

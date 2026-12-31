@@ -1,14 +1,15 @@
-# CriptoFaro — Web Edition & PWA
+# CriptoFaro — Análisis de Riesgo, Mercado y Noticias Cripto (Web & PWA)
 
-**CriptoFaro** es una aplicación web educativa, instalable (PWA), 100% gratuita y en español cotidiano para personas sin experiencia en criptomonedas. Traduce datos reales del mercado (desde CoinGecko API pública v3, sin necesidad de API keys) en:
+**CriptoFaro** es una aplicación web profesional, instalable (PWA), 100% gratuita y determinística en español para analizar el mercado de criptomonedas con datos reales (CoinGecko v3 con respaldo en vivo de CoinPaprika v1 y 9 fuentes RSS especializadas, sin API keys de pago).
 
-1. **Semáforo de Riesgo visual (Verde, Amarillo, Rojo)** con barra de riesgo (0% a 100%), gráfico interactivo real de los últimos 7 días y explicaciones simples con tooltips (`?`).
-2. **Radar de Tendencias y Proyectos Emergentes** con filtros por nivel de alerta (`Verde` / `Amarillo` / `Rojo`), ordenamiento y aviso fijo de volatilidad.
-3. **Comparador Educativo de 2 Monedas** lado a lado para contrastar tamaño, volatilidad, liquidez y caída desde el máximo histórico (ATH).
-4. **Asistente Guía "Faro"** con test personal de 3 preguntas y respuestas guiadas contextuales.
-5. **Instalable como app web (PWA)** en celular y escritorio.
+### Funcionalidades principales
+1. **Mercado Top 50 + Semáforo de Riesgo (Verde, Amarillo, Rojo):** Listado en tiempo real de las 50 criptomonedas principales con filtros por riesgo, ordenamiento, gráficos de 7 días, barra de riesgo estructural (0% a 100%) y definiciones contextuales (`?`).
+2. **Noticias Cripto y Política/Macro con Lectura Completa + Análisis Técnico:** Agregador en español que clasifica impacto y sesgo; al tocar cualquier publicación se abre el lector editorial completo junto con un **Análisis Técnico en tiempo real** al final (media móvil 7d, soporte/resistencia semanal, amplitud, liquidez 24h, ATH y gráfico SVG con niveles clave).
+3. **Centro de Alertas y Notificaciones:** Seguimiento de eventos cripto y noticias políticas/macroeconómicas de alto impacto con avisos en la app y notificaciones nativas opcionales del navegador.
+4. **Radar de Tendencias y Comparador de Activos:** Activos emergentes con evaluación temprana de riesgo y comparativa lado a lado.
+5. **Tema Claro y Tema Oscuro + Asistente Faro:** Interfaz fintech adaptable con selector instantáneo claro/oscuro y asistente analítico determinístico.
 
-> **Aviso importante:** CriptoFaro es una herramienta estrictamente educativa. No ofrece asesoría financiera, no promete ganancias y nunca solicita contraseñas, llaves privadas ni dinero real. Toda criptomoneda conlleva riesgo de pérdida.
+> **Aviso informativo:** CriptoFaro es una herramienta informativa de solo lectura. No constituye asesoría financiera ni recomendación de inversión, no promete rendimientos y nunca solicita contraseñas, llaves privadas ni custodia de fondos. Todo criptoactivo conlleva riesgo de pérdida.
 
 ---
 
