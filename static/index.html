@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CriptoFaro — Semáforo de Riesgo, Radar y Guía Educativa Cripto</title>
+  <meta
+    name="description"
+    content="CriptoFaro traduce datos reales del mercado cripto en un Semáforo de Riesgo visual, gráfico de 7 días, Radar de Tendencias, Comparador y el asistente educativo Faro."
+  />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CriptoFaro" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%23090d16'/%3E%3Cpath d='M18 4L21.5 10H14.5L18 4Z' fill='%23f59e0b'/%3E%3Crect x='14' y='10' width='8' height='4.5' rx='1' fill='%23fde68a'/%3E%3Cpath d='M14.5 14.5H21.5L23.5 30H12.5L14.5 14.5Z' fill='%23e2e8f0'/%3E%3Cpath d='M13.8 19.5H22.2L22.7 23.5H13.3L13.8 19.5Z' fill='%230ea5e9'/%3E%3C/svg%3E"
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="ambient-glow ambient-glow--left" aria-hidden="true"></div>
+  <div class="ambient-glow ambient-glow--right" aria-hidden="true"></div>
+
+  <!-- Encabezado principal -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#inicio" class="brand" id="brand-home" aria-label="CriptoFaro inicio">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="30" height="30" fill="none">
+            <path d="M18 3L21 9H15L18 3Z" fill="#f59e0b" />
+            <rect x="14" y="9" width="8" height="5" rx="1.5" fill="#fde68a" />
+            <path d="M22 10.2L33 6.5V16.5L22 12.8V10.2Z" fill="url(#beamGrad)" opacity="0.85" />
+            <path d="M14 10.2L3 6.5V16.5L14 12.8V10.2Z" fill="url(#beamGradLeft)" opacity="0.55" />
+            <path d="M14.5 14H21.5L23.5 30H12.5L14.5 14Z" fill="#e2e8f0" />
+            <path d="M13.9 19H22.1L22.6 23H13.4L13.9 19Z" fill="#0ea5e9" />
+            <rect x="10" y="30" width="16" height="3" rx="1.5" fill="#64748b" />
+            <defs>
+              <linearGradient id="beamGrad" x1="22" y1="11.5" x2="33" y2="11.5" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#f59e0b" stop-opacity="0.9" />
+                <stop offset="1" stop-color="#f59e0b" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient id="beamGradLeft" x1="14" y1="11.5" x2="3" y2="11.5" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#38bdf8" stop-opacity="0.8" />
+                <stop offset="1" stop-color="#38bdf8" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">CriptoFaro</span>
+          <span class="brand-tagline">Guía educativa sin tecnicismos</span>
+        </span>
+      </a>
+
+      <nav class="nav-tabs" aria-label="Secciones principales">
+        <button
+          type="button"
+          class="nav-tab is-active"
+          id="tab-btn-semaforo"
+          data-tab="semaforo"
+          aria-controls="panel-semaforo"
+          aria-selected="true"
+        >
+          <span class="nav-tab-dot nav-tab-dot--semaforo" aria-hidden="true"></span>
+          Semáforo
+        </button>
+        <button
+          type="button"
+          class="nav-tab"
+          id="tab-btn-tendencias"
+          data-tab="tendencias"
+          aria-controls="panel-tendencias"
+          aria-selected="false"
+        >
+          <span class="nav-tab-dot nav-tab-dot--radar" aria-hidden="true"></span>
+          Radar
+        </button>
+        <button
+          type="button"
+          class="nav-tab"
+          id="tab-btn-comparar"
+          data-tab="comparar"
+          aria-controls="panel-comparar"
+          aria-selected="false"
+        >
+          <span class="nav-tab-dot nav-tab-dot--comparar" aria-hidden="true"></span>
+          Comparar
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="btn btn-install hidden" id="btn-install-pwa" title="Instalar CriptoFaro en tu dispositivo">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
+            <path d="M10 3V12.5M10 12.5L6.5 9M10 12.5L13.5 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M4 15.5H16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+          <span>Instalar</span>
+        </button>
+        <button type="button" class="btn btn-guide" id="btn-open-guide">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.7" />
+            <path d="M13.2 6.8L11.4 11.4L6.8 13.2L8.6 8.6L13.2 6.8Z" fill="currentColor" />
+          </svg>
+          <span id="guide-btn-label">Mi Guía Personal</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Aviso educativo obligatorio siempre visible -->
+  <div class="disclaimer-strip" role="note" aria-label="Aviso educativo obligatorio">
+    <div class="container disclaimer-inner">
+      <svg class="disclaimer-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+        <circle cx="10" cy="10" r="8.25" stroke="currentColor" stroke-width="1.6" />
+        <path d="M10 6.2V10.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+        <circle cx="10" cy="13.6" r="1" fill="currentColor" />
+      </svg>
+      <p>
+        <strong>Solo uso educativo:</strong> CriptoFaro no ofrece asesoría financiera ni recomendaciones.
+        Toda criptomoneda conlleva riesgo de pérdida. Nunca compartas contraseñas ni llaves privadas.
+      </p>
+    </div>
+  </div>
+
+  <!-- Contenido principal -->
+  <main class="container main-content" id="inicio">
+    <!-- ==================== PESTAÑA 1: SEMÁFORO DE RIESGO ==================== -->
+    <section id="panel-semaforo" class="tab-panel is-active" aria-labelledby="tab-btn-semaforo">
+      <section class="hero-block">
+        <h1>Entiende el riesgo real de cualquier criptomoneda en segundos</h1>
+        <p class="hero-subtitle">
+          Busca por nombre o sigla y traduce datos reales del mercado a un semáforo visual claro,
+          gráfico de 7 días y explicaciones en español cotidiano.
+        </p>
+
+        <!-- Buscador inteligente -->
+        <div class="search-shell">
+          <form id="search-form" class="search-form" autocomplete="off">
+            <label for="coin-search-input" class="sr-only">Buscar criptomoneda por nombre o abreviatura</label>
+            <div class="search-input-wrap">
+              <svg class="search-icon" viewBox="0 0 20 20" width="19" height="19" fill="none" aria-hidden="true">
+                <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.8" />
+                <path d="M13.8 13.8L17.5 17.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
+              <input
+                type="text"
+                id="coin-search-input"
+                class="search-input"
+                placeholder="Ej: BTC, bitcoin, ETH, solana, doge, pepe..."
+                aria-autocomplete="list"
+                aria-controls="search-dropdown"
+              />
+              <button type="button" id="search-clear-btn" class="search-clear hidden" aria-label="Limpiar búsqueda">
+                &times;
+              </button>
+            </div>
+            <button type="submit" class="btn btn-primary search-submit" id="search-submit-btn">
+              Analizar
+            </button>
+          </form>
+
+          <div id="search-dropdown" class="search-dropdown hidden" role="listbox" aria-label="Resultados de búsqueda"></div>
+        </div>
+
+        <!-- Chips de acceso rápido -->
+        <div class="chips-group">
+          <span class="chips-label">Prueba rápida:</span>
+          <div class="chips-row" id="quick-coin-chips">
+            <button type="button" class="chip chip-quick" data-coin-id="bitcoin">Bitcoin <span>BTC</span></button>
+            <button type="button" class="chip chip-quick" data-coin-id="ethereum">Ethereum <span>ETH</span></button>
+            <button type="button" class="chip chip-quick" data-coin-id="solana">Solana <span>SOL</span></button>
+            <button type="button" class="chip chip-quick" data-coin-id="dogecoin">Dogecoin <span>DOGE</span></button>
+            <button type="button" class="chip chip-quick" data-coin-id="pepe">Pepe <span>PEPE</span></button>
+            <button type="button" class="chip chip-quick" data-coin-id="cardano">Cardano <span>ADA</span></button>
+          </div>
+        </div>
+
+        <!-- Historial reciente (SQLite, últimas 8 monedas) -->
+        <div class="chips-group hidden" id="history-section">
+          <span class="chips-label">Consultadas recientemente:</span>
+          <div class="chips-row" id="history-chips"></div>
+        </div>
+      </section>
+
+      <!-- Alerta de error amigable -->
+      <div id="analysis-error" class="alert-card alert-card--error hidden" role="alert">
+        <div class="alert-body">
+          <h2 id="analysis-error-title">No pudimos completar el análisis</h2>
+          <p id="analysis-error-msg"></p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="analysis-retry-btn">Reintentar</button>
+      </div>
+
+      <!-- Estado de carga -->
+      <div id="analysis-loading" class="card loading-card hidden" aria-live="polite">
+        <div class="loading-spinner" aria-hidden="true"></div>
+        <div>
+          <p class="loading-title">Consultando datos reales del mercado...</p>
+          <p class="loading-subtitle">Calculando tamaño, volatilidad, liquidez, gráfico de 7 días y distancia al ATH.</p>
+        </div>
+      </div>
+
+      <!-- Tarjeta de resultado del Semáforo -->
+      <article id="analysis-result" class="card result-card hidden" aria-live="polite">
+        <div class="result-top">
+          <div class="coin-identity">
+            <img id="res-coin-img" class="coin-avatar" src="" alt="" width="52" height="52" />
+            <div>
+              <div class="coin-title-line">
+                <h2 id="res-coin-name">—</h2>
+                <span id="res-coin-symbol" class="coin-symbol-badge">—</span>
+              </div>
+              <p class="coin-meta" id="res-coin-meta">Datos reales de CoinGecko</p>
+            </div>
+          </div>
+
+          <div class="coin-price-block">
+            <span class="metric-caption">Precio actual (USD)</span>
+            <p class="coin-price mono-num" id="res-coin-price">—</p>
+          </div>
+        </div>
+
+        <!-- Semáforo físico animado + Medidor de riesgo -->
+        <div class="traffic-showcase">
+          <div class="semaforo-housing" id="semaforo-housing" aria-label="Semáforo de riesgo visual">
+            <div class="semaforo-lens semaforo-lens--red" id="lens-ROJO" title="Rojo: Riesgo muy alto"></div>
+            <div class="semaforo-lens semaforo-lens--yellow" id="lens-AMARILLO" title="Amarillo: Precaución"></div>
+            <div class="semaforo-lens semaforo-lens--green" id="lens-VERDE" title="Verde: Riesgo moderado dentro de cripto"></div>
+          </div>
+
+          <div class="risk-summary">
+            <div class="risk-badge-row">
+              <span class="risk-pill" id="res-risk-pill">—</span>
+              <span class="risk-points" id="res-risk-points">0 de 8 puntos</span>
+            </div>
+            <h3 class="risk-headline" id="res-risk-label">—</h3>
+
+            <div class="risk-meter-wrap">
+              <div class="risk-meter-head">
+                <span>Nivel de riesgo visual</span>
+                <strong id="res-risk-pct" class="mono-num">0%</strong>
+              </div>
+              <div
+                class="risk-meter-track"
+                role="progressbar"
+                id="res-risk-progressbar"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+              >
+                <div class="risk-meter-fill" id="res-risk-fill"></div>
+              </div>
+              <div class="risk-meter-scale">
+                <span>0% Moderado</span>
+                <span>50% Precaución</span>
+                <span>100% Muy alto</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Gráfico interactivo real de los últimos 7 días -->
+        <div id="sparkline-section" class="sparkline-card hidden">
+          <div class="sparkline-header">
+            <div class="sparkline-title-row">
+              <h4>Evolución real · últimos 7 días</h4>
+              <button type="button" class="tooltip-trigger" data-tooltip-key="grafico_7d" aria-label="¿Qué muestra el gráfico de 7 días?">?</button>
+              <span id="sparkline-7d-badge" class="sparkline-badge mono-num">—</span>
+            </div>
+            <div class="sparkline-range mono-num">
+              <span id="sparkline-low">Mín: —</span>
+              <span class="sparkline-sep">·</span>
+              <span id="sparkline-high">Máx: —</span>
+            </div>
+          </div>
+          <div class="sparkline-canvas-wrap" id="sparkline-canvas-wrap">
+            <svg
+              id="sparkline-svg"
+              class="sparkline-svg"
+              viewBox="0 0 640 148"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label="Gráfico de evolución del precio en los últimos 7 días"
+            ></svg>
+            <div id="sparkline-hover-pill" class="sparkline-hover-pill hidden mono-num"></div>
+          </div>
+          <div class="sparkline-axis">
+            <span>Hace 7 días</span>
+            <span>Hace 3 días</span>
+            <span>Hoy</span>
+          </div>
+        </div>
+
+        <!-- Métricas clave con tooltips (?) -->
+        <div class="metrics-grid">
+          <div class="metric-tile">
+            <div class="metric-label-row">
+              <span>Ranking</span>
+              <button type="button" class="tooltip-trigger" data-tooltip-key="ranking" aria-label="¿Qué es el ranking?">?</button>
+            </div>
+            <p class="metric-value mono-num" id="res-metric-rank">—</p>
+            <span class="metric-sub" id="res-metric-mcap">Cap.: —</span>
+          </div>
+
+          <div class="metric-tile">
+            <div class="metric-label-row">
+              <span>Variación 24h</span>
+              <button type="button" class="tooltip-trigger" data-tooltip-key="variacion_24h" aria-label="¿Qué es la variación 24h?">?</button>
+            </div>
+            <p class="metric-value mono-num" id="res-metric-24h">—</p>
+            <span class="metric-sub">Volatilidad diaria</span>
+          </div>
+
+          <div class="metric-tile">
+            <div class="metric-label-row">
+              <span>Variación 30d</span>
+              <button type="button" class="tooltip-trigger" data-tooltip-key="variacion_30d" aria-label="¿Qué es la variación 30d?">?</button>
+            </div>
+            <p class="metric-value mono-num" id="res-metric-30d">—</p>
+            <span class="metric-sub">Movimiento del último mes</span>
+          </div>
+
+          <div class="metric-tile">
+            <div class="metric-label-row">
+              <span>Liquidez diaria</span>
+              <button type="button" class="tooltip-trigger" data-tooltip-key="liquidez" aria-label="¿Qué es la liquidez?">?</button>
+            </div>
+            <p class="metric-value mono-num" id="res-metric-liquidity">—</p>
+            <span class="metric-sub" id="res-metric-volume">Vol. 24h: —</span>
+          </div>
+
+          <div class="metric-tile metric-tile--wide">
+            <div class="metric-label-row">
+              <span>Distancia al máximo histórico (ATH)</span>
+              <button type="button" class="tooltip-trigger" data-tooltip-key="ath" aria-label="¿Qué es el ATH?">?</button>
+            </div>
+            <div class="metric-ath-row">
+              <p class="metric-value mono-num" id="res-metric-ath-change">—</p>
+              <span class="metric-sub" id="res-metric-ath-price">Pico histórico: —</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Razones en lenguaje simple -->
+        <div class="reasons-section">
+          <h4>¿Por qué recibió esta calificación?</h4>
+          <ul class="reasons-list" id="res-reasons-list"></ul>
+        </div>
+
+        <!-- Bloque "Qué significa esto para ti" -->
+        <div class="meaning-box" id="res-meaning-box">
+          <h4>Qué significa esto para ti</h4>
+          <p id="res-what-it-means"></p>
+        </div>
+
+        <!-- Acciones del resultado -->
+        <div class="result-footer">
+          <div class="result-cta-group">
+            <button type="button" class="btn btn-faro-cta" id="btn-ask-faro-coin">
+              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+                <path d="M10 2.5L11.8 6H8.2L10 2.5Z" fill="currentColor" />
+                <path d="M7.5 7H12.5L13.5 16H6.5L7.5 7Z" stroke="currentColor" stroke-width="1.5" />
+                <path d="M5 17.5H15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+              </svg>
+              Preguntarle a Faro sobre esta moneda
+            </button>
+            <button type="button" class="btn btn-secondary" id="btn-compare-current">
+              Comparar con otra moneda
+            </button>
+          </div>
+          <p class="result-disclaimer-note">
+            Evaluación determinística con fines educativos. Nunca es una invitación a invertir.
+          </p>
+        </div>
+      </article>
+
+      <!-- Tarjeta de bienvenida / resumen del perfil personal -->
+      <section id="welcome-state" class="card welcome-card">
+        <div id="welcome-no-profile" class="welcome-grid">
+          <div class="welcome-copy">
+            <h2>¿Primera vez mirando criptomonedas?</h2>
+            <p>
+              No necesitas saber finanzas. Toca cualquier moneda de arriba para ver su semáforo de riesgo
+              y gráfico de 7 días, o responde 3 preguntas rápidas para crear tu guía personal con Faro.
+            </p>
+            <div class="welcome-actions">
+              <button type="button" class="btn btn-primary" id="welcome-start-guide">
+                Crear Mi Guía Personal (30 seg)
+              </button>
+              <button type="button" class="btn btn-secondary" id="welcome-try-btc">
+                Probar con Bitcoin
+              </button>
+            </div>
+          </div>
+          <div class="mini-legend" aria-label="Resumen de colores del semáforo">
+            <div class="mini-legend-item">
+              <span class="dot dot--VERDE"></span>
+              <div>
+                <strong>Verde · Riesgo moderado</strong>
+                <span>Monedas grandes y con movimiento más contenido en cripto.</span>
+              </div>
+            </div>
+            <div class="mini-legend-item">
+              <span class="dot dot--AMARILLO"></span>
+              <div>
+                <strong>Amarillo · Precaución</strong>
+                <span>Señales mixtas o saltos visibles que requieren calma.</span>
+              </div>
+            </div>
+            <div class="mini-legend-item">
+              <span class="dot dot--ROJO"></span>
+              <div>
+                <strong>Rojo · Riesgo muy alto</strong>
+                <span>Alta volatilidad, tamaño pequeño o caída histórica profunda.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="welcome-with-profile" class="profile-home hidden">
+          <div class="profile-home-header">
+            <div>
+              <span class="profile-kicker">Tu perfil educativo guardado</span>
+              <h2 id="home-profile-name">—</h2>
+              <p id="home-profile-desc"></p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="home-retake-btn">
+              Ver o repetir test
+            </button>
+          </div>
+          <div class="profile-home-columns">
+            <div>
+              <h3>Tus 3 reglas de oro</h3>
+              <ul class="golden-rules-list" id="home-profile-rules"></ul>
+            </div>
+            <div>
+              <h3>3 monedas sugeridas para practicar</h3>
+              <div class="example-coins-stack" id="home-profile-coins"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ==================== PESTAÑA 2: RADAR DE TENDENCIAS ==================== -->
+    <section id="panel-tendencias" class="tab-panel" aria-labelledby="tab-btn-tendencias">
+      <div class="radar-header">
+        <div>
+          <h2>Radar de Tendencias y Proyectos Emergentes</h2>
+          <p>
+            Monedas que están recibiendo más atención en CoinGecko ahora mismo, clasificadas con alerta temprana.
+          </p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-trending">
+          Actualizar radar
+        </button>
+      </div>
+
+      <!-- Aviso fijo obligatorio sobre tendencias -->
+      <div class="trending-warning-box" role="note">
+        <svg viewBox="0 0 20 20" width="20" height="20" fill="none" aria-hidden="true">
+          <path d="M10 2.8L18.2 17H1.8L10 2.8Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+          <path d="M10 8V11.8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          <circle cx="10" cy="14.5" r="0.9" fill="currentColor" />
+        </svg>
+        <p id="trending-warning-text">
+          <strong>Atención:</strong> Estar en tendencia significa que mucha gente está buscando o moviendo esta
+          moneda ahora mismo. Eso suele traer mayor movimiento brusco y más riesgo, NUNCA garantía de ganancia.
+        </p>
+      </div>
+
+      <!-- Filtros por color y ordenamiento -->
+      <div class="radar-controls" id="radar-controls">
+        <div class="filter-pills" role="group" aria-label="Filtrar tendencias por color de alerta">
+          <button type="button" class="filter-pill is-active" data-filter="ALL" id="filter-ALL">
+            Todas <span class="filter-count" id="count-ALL">0</span>
+          </button>
+          <button type="button" class="filter-pill filter-pill--VERDE" data-filter="VERDE" id="filter-VERDE">
+            <span class="dot dot--VERDE" aria-hidden="true"></span>
+            Verde <span class="filter-count" id="count-VERDE">0</span>
+          </button>
+          <button type="button" class="filter-pill filter-pill--AMARILLO" data-filter="AMARILLO" id="filter-AMARILLO">
+            <span class="dot dot--AMARILLO" aria-hidden="true"></span>
+            Amarillo <span class="filter-count" id="count-AMARILLO">0</span>
+          </button>
+          <button type="button" class="filter-pill filter-pill--ROJO" data-filter="ROJO" id="filter-ROJO">
+            <span class="dot dot--ROJO" aria-hidden="true"></span>
+            Rojo <span class="filter-count" id="count-ROJO">0</span>
+          </button>
+        </div>
+
+        <label class="sort-control">
+          <span class="sr-only">Ordenar radar</span>
+          <select id="radar-sort-select" class="sort-select">
+            <option value="trending">Orden de tendencia</option>
+            <option value="risk_asc">Menor riesgo primero</option>
+            <option value="risk_desc">Mayor riesgo primero</option>
+            <option value="move_desc">Mayor movimiento 24h</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="trending-error" class="alert-card alert-card--error hidden" role="alert">
+        <div class="alert-body">
+          <h3>No pudimos cargar el Radar de Tendencias</h3>
+          <p id="trending-error-msg"></p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="trending-retry-btn">Reintentar</button>
+      </div>
+
+      <div id="trending-loading" class="card loading-card hidden" aria-live="polite">
+        <div class="loading-spinner" aria-hidden="true"></div>
+        <div>
+          <p class="loading-title">Escaneando tendencias reales en CoinGecko...</p>
+          <p class="loading-subtitle">Calculando alertas tempranas de riesgo para cada proyecto.</p>
+        </div>
+      </div>
+
+      <div id="trending-grid" class="trending-grid"></div>
+    </section>
+
+    <!-- ==================== PESTAÑA 3: COMPARADOR EDUCATIVO ==================== -->
+    <section id="panel-comparar" class="tab-panel" aria-labelledby="tab-btn-comparar">
+      <div class="radar-header">
+        <div>
+          <h2>Comparador Educativo de 2 Monedas</h2>
+          <p>
+            Pon dos criptomonedas lado a lado para entender en segundos sus diferencias de tamaño, estabilidad y riesgo real.
+          </p>
+        </div>
+      </div>
+
+      <div class="card compare-form-card">
+        <form id="compare-form" class="compare-form" autocomplete="off">
+          <div class="compare-input-group">
+            <label for="compare-input-a">Moneda A</label>
+            <input
+              type="text"
+              id="compare-input-a"
+              class="search-input compare-input"
+              value="bitcoin"
+              placeholder="Ej: BTC, bitcoin, ETH..."
+            />
+          </div>
+
+          <button type="button" class="btn btn-secondary compare-swap-btn" id="compare-swap-btn" title="Intercambiar monedas" aria-label="Intercambiar monedas">
+            &#8646;
+          </button>
+
+          <div class="compare-input-group">
+            <label for="compare-input-b">Moneda B</label>
+            <input
+              type="text"
+              id="compare-input-b"
+              class="search-input compare-input"
+              value="dogecoin"
+              placeholder="Ej: DOGE, solana, pepe..."
+            />
+          </div>
+
+          <button type="submit" class="btn btn-primary compare-submit-btn" id="compare-submit-btn">
+            Comparar
+          </button>
+        </form>
+
+        <div class="chips-group compare-presets">
+          <span class="chips-label">Ejemplos didácticos:</span>
+          <div class="chips-row">
+            <button type="button" class="chip compare-preset" data-a="bitcoin" data-b="dogecoin">Bitcoin vs Dogecoin</button>
+            <button type="button" class="chip compare-preset" data-a="bitcoin" data-b="ethereum">Bitcoin vs Ethereum</button>
+            <button type="button" class="chip compare-preset" data-a="ethereum" data-b="solana">Ethereum vs Solana</button>
+            <button type="button" class="chip compare-preset" data-a="solana" data-b="pepe">Solana vs Pepe</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="compare-error" class="alert-card alert-card--error hidden" role="alert">
+        <div class="alert-body">
+          <h3>No pudimos comparar esas monedas</h3>
+          <p id="compare-error-msg"></p>
+        </div>
+      </div>
+
+      <div id="compare-loading" class="card loading-card hidden" aria-live="polite">
+        <div class="loading-spinner" aria-hidden="true"></div>
+        <div>
+          <p class="loading-title">Comparando datos reales de ambas monedas...</p>
+          <p class="loading-subtitle">Contrastando ranking, volatilidad, liquidez y caída desde su máximo histórico.</p>
+        </div>
+      </div>
+
+      <div id="compare-results" class="hidden" aria-live="polite">
+        <div class="compare-cards-grid" id="compare-cards-grid"></div>
+
+        <div class="card compare-summary-card">
+          <span class="profile-kicker">Resumen educativo</span>
+          <h3 id="compare-headline">—</h3>
+          <ul class="golden-rules-list" id="compare-highlights"></ul>
+          <p class="compare-takeaway" id="compare-takeaway"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>
+        <strong>CriptoFaro Web</strong> · Datos públicos en tiempo real vía CoinGecko API v3 (caché 5 min).
+        100% gratuito, educativo, instalable en celular y sin custodia de fondos.
+      </p>
+    </div>
+  </footer>
+
+  <!-- Popover flotante de tooltip -->
+  <div id="tooltip-popover" class="tooltip-popover hidden" role="tooltip">
+    <div class="tooltip-popover-head">
+      <strong id="tooltip-title">¿Qué significa?</strong>
+      <button type="button" class="tooltip-close" id="tooltip-close-btn" aria-label="Cerrar explicación">&times;</button>
+    </div>
+    <p id="tooltip-body"></p>
+  </div>
+
+  <!-- ==================== MODAL: MI GUÍA PERSONAL ==================== -->
+  <div id="guide-modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">Asistente Faro · 3 preguntas rápidas</span>
+          <h2 id="guide-modal-title">Mi Guía Personal</h2>
+        </div>
+        <button type="button" class="icon-close-btn" id="guide-modal-close" aria-label="Cerrar ventana">&times;</button>
+      </div>
+
+      <div id="guide-quiz-view">
+        <p class="modal-intro">
+          Responde con sinceridad para adaptar tus reglas educativas y sugerirte 3 monedas reales con las que practicar.
+        </p>
+
+        <div class="quiz-step">
+          <p class="quiz-question">1. ¿Cuánta experiencia tienes con criptomonedas?</p>
+          <div class="quiz-options" data-question="experiencia">
+            <button type="button" class="quiz-option-btn" data-value="Cero (es mi primera vez)">Cero (es mi primera vez)</button>
+            <button type="button" class="quiz-option-btn" data-value="Sé lo básico">Sé lo básico</button>
+            <button type="button" class="quiz-option-btn" data-value="Ya he comprado antes">Ya he comprado antes</button>
+          </div>
+        </div>
+
+        <div class="quiz-step">
+          <p class="quiz-question">2. Si una moneda baja 20%, ¿cómo reaccionarías?</p>
+          <div class="quiz-options" data-question="reaccion_caidas">
+            <button type="button" class="quiz-option-btn" data-value="Me asustaría si baja 20%">Me asustaría si baja 20%</button>
+            <button type="button" class="quiz-option-btn" data-value="Lo aguanto si entiendo por qué">Lo aguanto si entiendo por qué</button>
+            <button type="button" class="quiz-option-btn" data-value="Entiendo que puede bajar mucho">Entiendo que puede bajar mucho</button>
+          </div>
+        </div>
+
+        <div class="quiz-step">
+          <p class="quiz-question">3. ¿Cuál es tu objetivo hoy?</p>
+          <div class="quiz-options" data-question="objetivo">
+            <button type="button" class="quiz-option-btn" data-value="Aprender sin arriesgar">Aprender sin arriesgar</button>
+            <button type="button" class="quiz-option-btn" data-value="Entender monedas grandes">Entender monedas grandes</button>
+            <button type="button" class="quiz-option-btn" data-value="Explorar proyectos nuevos con cuidado">Explorar proyectos nuevos con cuidado</button>
+          </div>
+        </div>
+
+        <p id="guide-quiz-error" class="form-error hidden"></p>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="guide-skip-btn">Explorar primero</button>
+          <button type="button" class="btn btn-primary" id="guide-submit-btn">Ver mi guía personal</button>
+        </div>
+      </div>
+
+      <div id="guide-result-view" class="hidden">
+        <div class="profile-result-banner">
+          <span class="profile-caution-pill" id="modal-profile-caution">—</span>
+          <h3 id="modal-profile-name">—</h3>
+          <p id="modal-profile-desc"></p>
+        </div>
+
+        <div class="modal-section">
+          <h4>Tus 3 reglas de oro personalizadas</h4>
+          <ul class="golden-rules-list" id="modal-profile-rules"></ul>
+        </div>
+
+        <div class="modal-section">
+          <h4>Empieza practicando con estas 3 monedas</h4>
+          <div class="example-coins-stack" id="modal-profile-coins"></div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="guide-retake-btn">Repetir test</button>
+          <button type="button" class="btn btn-primary" id="guide-done-btn">Ir al Semáforo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== BOTÓN FLOTANTE Y PANEL CONTEXTUAL DE FARO ==================== -->
+  <button
+    type="button"
+    id="faro-fab"
+    class="faro-fab"
+    aria-haspopup="dialog"
+    aria-expanded="false"
+    aria-controls="faro-drawer"
+  >
+    <span class="faro-fab-beacon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none">
+        <path d="M12 2.5L14.2 6.8H9.8L12 2.5Z" fill="#f59e0b" />
+        <rect x="9.2" y="6.8" width="5.6" height="3.2" rx="1" fill="#fef3c7" />
+        <path d="M9.4 10H14.6L16 20H8L9.4 10Z" fill="#e2e8f0" />
+        <path d="M9 13.5H15L15.4 16H8.6L9 13.5Z" fill="#0ea5e9" />
+      </svg>
+    </span>
+    <span class="faro-fab-label">¿Dudas? Pregúntale a Faro</span>
+  </button>
+
+  <div id="faro-backdrop" class="faro-backdrop hidden" aria-hidden="true"></div>
+
+  <aside
+    id="faro-drawer"
+    class="faro-drawer hidden"
+    role="dialog"
+    aria-label="Panel del asistente Faro"
+    aria-modal="false"
+  >
+    <div class="faro-header">
+      <div class="faro-identity">
+        <span class="faro-avatar" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+            <path d="M12 2.5L14.2 6.8H9.8L12 2.5Z" fill="#f59e0b" />
+            <rect x="9.2" y="6.8" width="5.6" height="3.2" rx="1" fill="#fef3c7" />
+            <path d="M9.4 10H14.6L16 20H8L9.4 10Z" fill="#f8fafc" />
+            <path d="M9 13.5H15L15.4 16H8.6L9 13.5Z" fill="#38bdf8" />
+          </svg>
+        </span>
+        <div>
+          <h2>Faro · Asistente Guía</h2>
+          <p class="faro-context-badge" id="faro-context-pill">Modo guía general</p>
+        </div>
+      </div>
+      <button type="button" class="icon-close-btn" id="faro-close-btn" aria-label="Cerrar panel de Faro">&times;</button>
+    </div>
+
+    <div class="faro-messages" id="faro-messages" aria-live="polite"></div>
+
+    <!-- Preguntas rápidas con selector limpio para dar máximo espacio al chat -->
+    <div class="faro-quick-area">
+      <div class="faro-quick-tabs" id="faro-quick-tabs">
+        <button type="button" class="faro-qtab hidden" id="faro-qtab-coin" data-qtab="coin">Sobre esta moneda</button>
+        <button type="button" class="faro-qtab is-active" id="faro-qtab-general" data-qtab="general">Guía general</button>
+      </div>
+      <div class="faro-q-buttons hidden" id="faro-coin-q-buttons"></div>
+      <div class="faro-q-buttons" id="faro-general-q-buttons"></div>
+    </div>
+
+    <form id="faro-input-form" class="faro-input-form" autocomplete="off">
+      <label for="faro-text-input" class="sr-only">Escribe una duda para Faro</label>
+      <input
+        type="text"
+        id="faro-text-input"
+        class="faro-text-input"
+        placeholder="O escribe una duda (ej: volatilidad, estafas...)"
+      />
+      <button type="submit" class="btn btn-primary btn-sm faro-send-btn">Enviar</button>
+    </form>
+  </aside>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
