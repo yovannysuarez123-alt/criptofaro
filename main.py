@@ -26,6 +26,7 @@ from market_client import (
     MarketClientError,
     RateLimitError,
 )
+from news_engine import NewsClient
 from risk_engine import (
     EDUCATIONAL_DISCLAIMER,
     METRIC_TOOLTIPS,
@@ -42,6 +43,7 @@ TRENDING_WARNING = (
 )
 
 market_client = CoinGeckoClient()
+news_client = NewsClient()
 
 
 @asynccontextmanager
@@ -350,3 +352,33 @@ async def consultar_asistente(body: ConsultaRequest) -> dict[str, Any]:
         "general_quick_questions": GENERAL_QUICK_QUESTIONS,
         "onboarding_questions": ONBOARDING_QUESTIONS,
     }
+
+
+@app.get("/api/noticias")
+async def obtener_noticias(
+    categoria: str = Query(
+        default="todas",
+        description="todas | cripto | politica | evento | alto_impacto",
+    ),
+    moneda: Optional[str] = Query(default=None, max_length=60, description="Filtrar por moneda o tema"),
+    limite: int = Query(default=20, ge=1, le=40),
+    refresh: bool = Query(default=False),
+) -> dict[str, Any]:
+    return await news_client.get_filtered_news(
+        categoria=categoria,
+        moneda=moneda,
+        limite=limite,
+        force_refresh=refresh,
+    )
+
+
+@app.get("/api/eventos")
+async def obtener_eventos_notificaciones(
+    limite: int = Query(default=12, ge=1, le=25),
+    refresh: bool = Query(default=False),
+) -> dict[str, Any]:
+    return await news_client.get_crypto_events_notifications(
+        limite=limite,
+        force_refresh=refresh,
+    )
+

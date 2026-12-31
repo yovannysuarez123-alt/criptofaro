@@ -719,6 +719,48 @@ def answer_question(
             ],
         }
 
+    # 9. Noticias políticas, macroeconomía y eventos cripto
+    if any(
+        term in norm
+        for term in (
+            "noticia",
+            "noticias",
+            "politica",
+            "politicas",
+            "macro",
+            "reserva federal",
+            "fed",
+            "arancel",
+            "regulacion",
+            "inflacion",
+            "evento",
+            "eventos",
+            "notificacion",
+        )
+    ):
+        return {
+            "titulo": "Cómo afectan las noticias políticas y eventos al mercado cripto",
+            "respuesta": (
+                "Aunque las criptomonedas no pertenecen a ningún gobierno, su precio reacciona muy fuerte "
+                "a decisiones políticas, leyes y noticias económicas porque las personas que las usan viven "
+                "en la economía real."
+            ),
+            "puntos_clave": [
+                "Tasas de interés e inflación (Fed / bancos centrales): cuando las tasas suben o hay miedo económico, muchos participantes reducen riesgo y las cripto suelen bajar juntas.",
+                "Regulación y política (leyes, SEC, impuestos, aranceles): reglas claras suelen dar tranquilidad a largo plazo, mientras que conflictos o prohibiciones generan caídas bruscas.",
+                "Eventos cripto (ETFs, actualizaciones de red, incidentes de seguridad): mueven fuerte a la moneda protagonista y pueden contagiar al resto del mercado.",
+                "Regla práctica: nunca decidas con prisa en los primeros minutos de un titular; abre el Semáforo de Riesgo y mira los datos reales con calma.",
+            ],
+            "recordatorio": (
+                "Activa la campana de notificaciones arriba para enterarte de eventos clave y noticias políticas en tiempo real."
+            ),
+            "sugerencias": [
+                "¿Qué significa cada color del semáforo?",
+                "¿Cómo evito caer en estafas?",
+                "Diccionario rápido sin palabras raras",
+            ],
+        }
+
     # Fallback determinístico amigable para consultas libres
     extra_tip = (
         f" Ahora mismo tienes abierta la ficha de {coin['name']} (semáforo {coin['color']})."
@@ -734,8 +776,8 @@ def answer_question(
         ),
         "puntos_clave": [
             "Puedo traducirte el semáforo y los movimientos de cualquier moneda abierta en pantalla.",
+            "Puedo explicarte cómo impactan las noticias políticas, la Reserva Federal y los eventos cripto.",
             "Puedo explicarte palabras como volatilidad, liquidez, capitalización, ranking o ATH.",
-            "Puedo darte pautas claras para identificar señales de estafa y riesgos en proyectos nuevos.",
         ],
         "recordatorio": EDUCATIONAL_DISCLAIMER,
         "sugerencias": COIN_QUICK_QUESTIONS[:2] + GENERAL_QUICK_QUESTIONS[:2]

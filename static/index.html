@@ -88,6 +88,17 @@
         <button
           type="button"
           class="nav-tab"
+          id="tab-btn-noticias"
+          data-tab="noticias"
+          aria-controls="panel-noticias"
+          aria-selected="false"
+        >
+          <span class="nav-tab-dot nav-tab-dot--noticias" aria-hidden="true"></span>
+          Noticias
+        </button>
+        <button
+          type="button"
+          class="nav-tab"
           id="tab-btn-comparar"
           data-tab="comparar"
           aria-controls="panel-comparar"
@@ -99,6 +110,21 @@
       </nav>
 
       <div class="header-actions">
+        <button
+          type="button"
+          class="btn btn-bell"
+          id="btn-notifications"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+          aria-controls="notif-drawer"
+          title="Notificaciones de eventos cripto y noticias políticas"
+        >
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
+            <path d="M10 3C7.2 3 5 5.2 5 8V11.2L3.6 13.5C3.3 14 3.6 14.7 4.2 14.7H15.8C16.4 14.7 16.7 14 16.4 13.5L15 11.2V8C15 5.2 12.8 3 10 3Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+            <path d="M8 15.2C8.3 16.3 9.1 17 10 17C10.9 17 11.7 16.3 12 15.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+          <span class="notif-badge hidden" id="notif-badge">0</span>
+        </button>
         <button type="button" class="btn btn-install hidden" id="btn-install-pwa" title="Instalar CriptoFaro en tu dispositivo">
           <svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
             <path d="M10 3V12.5M10 12.5L6.5 9M10 12.5L13.5 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
@@ -377,6 +403,9 @@
             <button type="button" class="btn btn-secondary" id="btn-compare-current">
               Comparar con otra moneda
             </button>
+            <button type="button" class="btn btn-secondary" id="btn-news-current">
+              Ver noticias relacionadas
+            </button>
           </div>
           <p class="result-disclaimer-note">
             Evaluación determinística con fines educativos. Nunca es una invitación a invertir.
@@ -529,7 +558,101 @@
       <div id="trending-grid" class="trending-grid"></div>
     </section>
 
-    <!-- ==================== PESTAÑA 3: COMPARADOR EDUCATIVO ==================== -->
+    <!-- ==================== PESTAÑA 3: NOTICIAS, POLÍTICA Y EVENTOS ==================== -->
+    <section id="panel-noticias" class="tab-panel" aria-labelledby="tab-btn-noticias">
+      <div class="radar-header">
+        <div>
+          <h2>Noticias Cripto, Política y Eventos</h2>
+          <p>
+            Titulares reales en español con explicación clara de cómo afectan a cada moneda,
+            al mercado general y una sugerencia educativa sin tecnicismos.
+          </p>
+        </div>
+        <div class="news-header-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-news-open-alerts">
+            Configurar alertas
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-news">
+            Actualizar noticias
+          </button>
+        </div>
+      </div>
+
+      <!-- Aviso educativo específico de noticias -->
+      <div class="trending-warning-box" role="note">
+        <svg viewBox="0 0 20 20" width="20" height="20" fill="none" aria-hidden="true">
+          <circle cx="10" cy="10" r="8.2" stroke="currentColor" stroke-width="1.6" />
+          <path d="M10 6.2V10.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          <circle cx="10" cy="13.6" r="1" fill="currentColor" />
+        </svg>
+        <p>
+          <strong>Lectura educativa en vivo:</strong> Las noticias políticas (Fed, tasas, leyes, aranceles)
+          y eventos cripto suelen disparar volatilidad inmediata. Cada sugerencia aquí es educativa para
+          ayudarte a analizar con calma, nunca una recomendación financiera.
+        </p>
+      </div>
+
+      <!-- Eventos y catalizadores destacados -->
+      <div id="events-highlight-wrap" class="events-strip-wrap hidden">
+        <div class="events-strip-head">
+          <h3>Eventos y alertas destacadas</h3>
+          <span class="events-strip-sub">Catalizadores políticos y cripto en curso</span>
+        </div>
+        <div id="events-highlight-grid" class="events-strip-grid"></div>
+      </div>
+
+      <!-- Filtros por categoría + buscador rápido de noticias -->
+      <div class="radar-controls news-controls">
+        <div class="filter-pills" role="group" aria-label="Filtrar noticias por categoría">
+          <button type="button" class="filter-pill news-filter-pill is-active" data-news-cat="todas" id="news-filter-todas">
+            Todas <span class="filter-count" id="news-count-todas">0</span>
+          </button>
+          <button type="button" class="filter-pill news-filter-pill" data-news-cat="cripto" id="news-filter-cripto">
+            Cripto <span class="filter-count" id="news-count-cripto">0</span>
+          </button>
+          <button type="button" class="filter-pill news-filter-pill filter-pill--AMARILLO" data-news-cat="politica" id="news-filter-politica">
+            Política y Macro <span class="filter-count" id="news-count-politica">0</span>
+          </button>
+          <button type="button" class="filter-pill news-filter-pill" data-news-cat="evento" id="news-filter-evento">
+            Eventos <span class="filter-count" id="news-count-evento">0</span>
+          </button>
+          <button type="button" class="filter-pill news-filter-pill filter-pill--ROJO" data-news-cat="alto_impacto" id="news-filter-alto">
+            Alto impacto <span class="filter-count" id="news-count-alto">0</span>
+          </button>
+        </div>
+
+        <div class="news-search-wrap">
+          <label for="news-search-input" class="sr-only">Filtrar noticias por moneda o tema</label>
+          <input
+            type="text"
+            id="news-search-input"
+            class="news-search-input"
+            placeholder="Filtrar por moneda o tema (BTC, Fed, ley...)"
+          />
+          <button type="button" id="news-search-clear" class="news-search-clear hidden" aria-label="Limpiar filtro">&times;</button>
+        </div>
+      </div>
+
+      <div id="news-error" class="alert-card alert-card--error hidden" role="alert">
+        <div class="alert-body">
+          <h3>No pudimos cargar las noticias en este momento</h3>
+          <p id="news-error-msg"></p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="news-retry-btn">Reintentar</button>
+      </div>
+
+      <div id="news-loading" class="card loading-card hidden" aria-live="polite">
+        <div class="loading-spinner" aria-hidden="true"></div>
+        <div>
+          <p class="loading-title">Leyendo noticias cripto y políticas en vivo...</p>
+          <p class="loading-subtitle">Analizando impacto por moneda, efecto en el mercado y sugerencia educativa.</p>
+        </div>
+      </div>
+
+      <div id="news-grid" class="news-grid"></div>
+    </section>
+
+    <!-- ==================== PESTAÑA 4: COMPARADOR EDUCATIVO ==================== -->
     <section id="panel-comparar" class="tab-panel" aria-labelledby="tab-btn-comparar">
       <div class="radar-header">
         <div>
@@ -776,6 +899,63 @@
       <button type="submit" class="btn btn-primary btn-sm faro-send-btn">Enviar</button>
     </form>
   </aside>
+
+  <!-- ==================== CENTRO DE NOTIFICACIONES Y EVENTOS ==================== -->
+  <div id="notif-backdrop" class="notif-backdrop hidden" aria-hidden="true"></div>
+  <aside
+    id="notif-drawer"
+    class="notif-drawer hidden"
+    role="dialog"
+    aria-label="Centro de notificaciones de eventos cripto y política"
+    aria-modal="false"
+  >
+    <div class="notif-header">
+      <div>
+        <h2>Alertas Cripto y Política</h2>
+        <p class="notif-header-sub">Eventos y noticias clave que mueven el mercado</p>
+      </div>
+      <div class="notif-header-btns">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-notif-mark-read">Marcar leídas</button>
+        <button type="button" class="icon-close-btn" id="notif-close-btn" aria-label="Cerrar notificaciones">&times;</button>
+      </div>
+    </div>
+
+    <div class="notif-prefs">
+      <div class="notif-perm-row">
+        <span class="notif-status-text" id="notif-perm-status">Alertas en dispositivo: desactivadas</span>
+        <div class="notif-perm-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-notif-enable">Activar alertas</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-notif-test">Probar</button>
+        </div>
+      </div>
+      <div class="notif-toggles">
+        <label class="notif-toggle-label">
+          <input type="checkbox" id="pref-notif-politica" checked />
+          Política y Macro
+        </label>
+        <label class="notif-toggle-label">
+          <input type="checkbox" id="pref-notif-eventos" checked />
+          Eventos Cripto
+        </label>
+        <label class="notif-toggle-label">
+          <input type="checkbox" id="pref-notif-high-only" />
+          Solo impacto alto
+        </label>
+      </div>
+    </div>
+
+    <div class="notif-list" id="notif-list" aria-live="polite"></div>
+  </aside>
+
+  <!-- Toast de alerta en vivo -->
+  <div id="live-toast" class="live-toast hidden" role="status" aria-live="polite">
+    <div class="live-toast-content" id="live-toast-content">
+      <span class="live-toast-kicker" id="live-toast-kicker">Alerta CriptoFaro</span>
+      <p class="live-toast-title" id="live-toast-title">—</p>
+      <p class="live-toast-body" id="live-toast-body">—</p>
+    </div>
+    <button type="button" class="tooltip-close" id="live-toast-close" aria-label="Cerrar aviso">&times;</button>
+  </div>
 
   <script src="/static/app.js"></script>
 </body>

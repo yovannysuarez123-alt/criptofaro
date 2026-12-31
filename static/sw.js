@@ -1,6 +1,6 @@
-/* CriptoFaro Service Worker — Caché ligera solo para shell estático (nunca precios falsos) */
+/* CriptoFaro Service Worker — Shell estático + soporte de clic en notificaciones */
 
-const CACHE_NAME = "criptofaro-shell-v2";
+const CACHE_NAME = "criptofaro-shell-v3";
 const SHELL_ASSETS = [
   "/",
   "/static/styles.css",
@@ -27,17 +27,34 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || "/#noticias";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ("focus" in client) {
+          client.focus();
+          client.postMessage({ type: "OPEN_NOTICIAS" });
+          return;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
+  );
+});
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  // Las llamadas a la API siempre van en vivo al servidor (datos reales del mercado)
   if (url.pathname.startsWith("/api/") || url.pathname === "/health") {
     return;
   }
 
-  // Network-first con respaldo de caché solo para archivos estáticos del mismo origen
   if (url.origin === self.location.origin) {
     event.respondWith(
       fetch(request)

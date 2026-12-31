@@ -46,6 +46,10 @@
       "Muestra cómo se movió el precio real durante los últimos 7 días. Sirve para ver el ritmo reciente, pero el pasado nunca asegura lo que pasará mañana.",
   };
 
+  const NOTIF_PREFS_KEY = "criptofaro_notif_prefs_v1";
+  const NOTIF_READ_KEY = "criptofaro_notif_read_v1";
+  const NOTIF_PUSHED_KEY = "criptofaro_notif_pushed_v1";
+
   const state = {
     activeTab: "semaforo",
     currentCoinAnalysis: null,
@@ -54,6 +58,22 @@
     trendingCoins: [],
     radarFilter: "ALL",
     radarSort: "trending",
+    newsLoaded: false,
+    newsItems: [],
+    newsCounts: { todas: 0, cripto: 0, politica: 0, evento: 0, alto_impacto: 0 },
+    newsCategory: "todas",
+    newsSearchQuery: "",
+    eventsList: [],
+    notifOpen: false,
+    notifPrefs: {
+      browserEnabled: false,
+      politica: true,
+      eventos: true,
+      highOnly: false,
+    },
+    readNotifIds: [],
+    pushedNotifIds: [],
+    toastTimer: null,
     compareLoadedOnce: false,
     searchTimer: null,
     searchResults: [],
@@ -76,10 +96,14 @@
   const els = {
     tabBtnSemaforo: document.getElementById("tab-btn-semaforo"),
     tabBtnTendencias: document.getElementById("tab-btn-tendencias"),
+    tabBtnNoticias: document.getElementById("tab-btn-noticias"),
     tabBtnComparar: document.getElementById("tab-btn-comparar"),
     panelSemaforo: document.getElementById("panel-semaforo"),
     panelTendencias: document.getElementById("panel-tendencias"),
+    panelNoticias: document.getElementById("panel-noticias"),
     panelComparar: document.getElementById("panel-comparar"),
+    btnNotifications: document.getElementById("btn-notifications"),
+    notifBadge: document.getElementById("notif-badge"),
     btnInstallPwa: document.getElementById("btn-install-pwa"),
     btnOpenGuide: document.getElementById("btn-open-guide"),
     guideBtnLabel: document.getElementById("guide-btn-label"),
@@ -135,6 +159,7 @@
     resWhatItMeans: document.getElementById("res-what-it-means"),
     btnAskFaroCoin: document.getElementById("btn-ask-faro-coin"),
     btnCompareCurrent: document.getElementById("btn-compare-current"),
+    btnNewsCurrent: document.getElementById("btn-news-current"),
 
     welcomeState: document.getElementById("welcome-state"),
     welcomeNoProfile: document.getElementById("welcome-no-profile"),
@@ -159,6 +184,23 @@
     trendingRetryBtn: document.getElementById("trending-retry-btn"),
     trendingLoading: document.getElementById("trending-loading"),
     trendingGrid: document.getElementById("trending-grid"),
+
+    btnRefreshNews: document.getElementById("btn-refresh-news"),
+    btnNewsOpenAlerts: document.getElementById("btn-news-open-alerts"),
+    eventsHighlightWrap: document.getElementById("events-highlight-wrap"),
+    eventsHighlightGrid: document.getElementById("events-highlight-grid"),
+    newsCountTodas: document.getElementById("news-count-todas"),
+    newsCountCripto: document.getElementById("news-count-cripto"),
+    newsCountPolitica: document.getElementById("news-count-politica"),
+    newsCountEvento: document.getElementById("news-count-evento"),
+    newsCountAlto: document.getElementById("news-count-alto"),
+    newsSearchInput: document.getElementById("news-search-input"),
+    newsSearchClear: document.getElementById("news-search-clear"),
+    newsError: document.getElementById("news-error"),
+    newsErrorMsg: document.getElementById("news-error-msg"),
+    newsRetryBtn: document.getElementById("news-retry-btn"),
+    newsLoading: document.getElementById("news-loading"),
+    newsGrid: document.getElementById("news-grid"),
 
     compareForm: document.getElementById("compare-form"),
     compareInputA: document.getElementById("compare-input-a"),
@@ -206,6 +248,25 @@
     faroGeneralQButtons: document.getElementById("faro-general-q-buttons"),
     faroInputForm: document.getElementById("faro-input-form"),
     faroTextInput: document.getElementById("faro-text-input"),
+
+    notifBackdrop: document.getElementById("notif-backdrop"),
+    notifDrawer: document.getElementById("notif-drawer"),
+    notifCloseBtn: document.getElementById("notif-close-btn"),
+    btnNotifMarkRead: document.getElementById("btn-notif-mark-read"),
+    notifPermStatus: document.getElementById("notif-perm-status"),
+    btnNotifEnable: document.getElementById("btn-notif-enable"),
+    btnNotifTest: document.getElementById("btn-notif-test"),
+    prefNotifPolitica: document.getElementById("pref-notif-politica"),
+    prefNotifEventos: document.getElementById("pref-notif-eventos"),
+    prefNotifHighOnly: document.getElementById("pref-notif-high-only"),
+    notifList: document.getElementById("notif-list"),
+
+    liveToast: document.getElementById("live-toast"),
+    liveToastContent: document.getElementById("live-toast-content"),
+    liveToastKicker: document.getElementById("live-toast-kicker"),
+    liveToastTitle: document.getElementById("live-toast-title"),
+    liveToastBody: document.getElementById("live-toast-body"),
+    liveToastClose: document.getElementById("live-toast-close"),
   };
 
   // ==================== FORMATTERS UNIFORMES ====================
@@ -331,6 +392,7 @@
     const tabs = [
       { key: "semaforo", btn: els.tabBtnSemaforo, panel: els.panelSemaforo },
       { key: "tendencias", btn: els.tabBtnTendencias, panel: els.panelTendencias },
+      { key: "noticias", btn: els.tabBtnNoticias, panel: els.panelNoticias },
       { key: "comparar", btn: els.tabBtnComparar, panel: els.panelComparar },
     ];
     tabs.forEach(({ key, btn, panel }) => {
@@ -344,6 +406,9 @@
 
     if (tabName === "tendencias" && !state.trendingLoaded) {
       loadTrending();
+    }
+    if (tabName === "noticias" && !state.newsLoaded) {
+      loadNews(false);
     }
     if (tabName === "comparar" && !state.compareLoadedOnce) {
       state.compareLoadedOnce = true;
@@ -1350,11 +1415,536 @@
     }
   }
 
+  // ==================== NOTICIAS, POLÍTICA Y EVENTOS ====================
+  async function loadNews(force = false) {
+    els.newsError.classList.add("hidden");
+    els.newsLoading.classList.remove("hidden");
+    if (force) els.newsGrid.innerHTML = "";
+
+    try {
+      const url = `/api/noticias?categoria=todas&limite=40${force ? "&refresh=true" : ""}`;
+      const data = await fetchJson(url);
+      state.newsLoaded = true;
+      state.newsItems = data.items || [];
+      state.newsCounts = data.counts || state.newsCounts;
+      els.newsLoading.classList.add("hidden");
+
+      updateNewsFilterCounts();
+      renderEventsHighlight();
+      renderFilteredNews();
+    } catch (err) {
+      els.newsLoading.classList.add("hidden");
+      els.newsErrorMsg.textContent = err.message;
+      els.newsError.classList.remove("hidden");
+    }
+  }
+
+  function updateNewsFilterCounts() {
+    const items = state.newsItems || [];
+    els.newsCountTodas.textContent = String(items.length);
+    els.newsCountCripto.textContent = String(items.filter((i) => i.categoria === "cripto").length);
+    els.newsCountPolitica.textContent = String(
+      items.filter((i) => i.categoria === "politica" || i.is_political).length
+    );
+    els.newsCountEvento.textContent = String(
+      items.filter((i) => i.categoria === "evento" || i.is_event).length
+    );
+    els.newsCountAlto.textContent = String(items.filter((i) => i.nivel_impacto === "ALTO").length);
+  }
+
+  function renderEventsHighlight() {
+    const highlights = (state.eventsList.length ? state.eventsList : state.newsItems)
+      .filter((i) => i.nivel_impacto === "ALTO" || i.categoria === "politica" || i.categoria === "evento")
+      .slice(0, 3);
+
+    if (!highlights.length) {
+      els.eventsHighlightWrap.classList.add("hidden");
+      return;
+    }
+
+    els.eventsHighlightGrid.innerHTML = "";
+    highlights.forEach((ev) => {
+      const card = document.createElement("div");
+      card.className = "event-highlight-card";
+      card.innerHTML = `
+        <div class="event-highlight-top">
+          <span class="news-pill news-pill--${escapeHtml(ev.categoria || "evento")}">${escapeHtml(ev.event_type || ev.categoria_label || "Evento")}</span>
+          <span class="news-pill news-pill--impact-${escapeHtml(ev.nivel_impacto || "MEDIO")}">Impacto ${escapeHtml(ev.nivel_impacto || "MEDIO")}</span>
+        </div>
+        <h4>${escapeHtml(ev.title)}</h4>
+        <p>${escapeHtml(ev.sugerencia_educativa || ev.como_afecta_mercado || "")}</p>
+        <div class="notif-item-actions">
+          <span style="font-size:0.74rem;color:var(--text-muted);">${escapeHtml(ev.source)} · ${escapeHtml(ev.time_ago || "")}</span>
+          ${
+            ev.monedas_afectadas && ev.monedas_afectadas.length
+              ? `<button type="button" class="news-coin-chip" data-coin-id="${escapeHtml(ev.monedas_afectadas[0].id)}">Ver ${escapeHtml(ev.monedas_afectadas[0].symbol)} &rarr;</button>`
+              : `<a class="news-source-link" href="${escapeHtml(ev.url)}" target="_blank" rel="noopener noreferrer">Leer &#8599;</a>`
+          }
+        </div>
+      `;
+      const coinBtn = card.querySelector("[data-coin-id]");
+      if (coinBtn) {
+        coinBtn.addEventListener("click", () => {
+          analyzeCoin(coinBtn.getAttribute("data-coin-id"));
+        });
+      }
+      els.eventsHighlightGrid.appendChild(card);
+    });
+    els.eventsHighlightWrap.classList.remove("hidden");
+  }
+
+  function renderFilteredNews() {
+    let list = [...state.newsItems];
+    const cat = state.newsCategory;
+    if (cat === "cripto") {
+      list = list.filter((i) => i.categoria === "cripto");
+    } else if (cat === "politica") {
+      list = list.filter((i) => i.categoria === "politica" || i.is_political);
+    } else if (cat === "evento") {
+      list = list.filter((i) => i.categoria === "evento" || i.is_event);
+    } else if (cat === "alto_impacto") {
+      list = list.filter((i) => i.nivel_impacto === "ALTO");
+    }
+
+    const q = (state.newsSearchQuery || "").trim().toLowerCase();
+    if (q) {
+      list = list.filter((i) => {
+        const coinsText = (i.monedas_afectadas || [])
+          .map((c) => `${c.id} ${c.name} ${c.symbol}`)
+          .join(" ")
+          .toLowerCase();
+        const blob = `${i.title} ${i.summary || ""} ${i.source || ""} ${i.event_type || ""} ${coinsText}`.toLowerCase();
+        return blob.includes(q);
+      });
+    }
+
+    els.newsGrid.innerHTML = "";
+    if (!list.length) {
+      els.newsGrid.innerHTML = `
+        <div class="card" style="grid-column: 1 / -1;">
+          <p style="margin:0;color:var(--text-secondary);">
+            No encontramos noticias con ese filtro en este momento. Prueba cambiar a "Todas" o limpiar el texto de búsqueda.
+          </p>
+        </div>
+      `;
+      return;
+    }
+
+    list.forEach((item) => {
+      const card = document.createElement("article");
+      card.className = `news-card news-card--${item.categoria || "cripto"}`;
+
+      const coinsHtml =
+        item.monedas_afectadas && item.monedas_afectadas.length
+          ? item.monedas_afectadas
+              .map(
+                (c) =>
+                  `<button type="button" class="news-coin-chip" data-coin-id="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.symbol)}) &rarr;</button>`
+              )
+              .join("")
+          : `<span class="news-pill news-pill--MIXTO">Mercado general</span>`;
+
+      card.innerHTML = `
+        <div class="news-meta-row">
+          <span><strong>${escapeHtml(item.source)}</strong> · ${escapeHtml(item.time_ago || "")}</span>
+          <span class="news-pill news-pill--impact-${escapeHtml(item.nivel_impacto)}">Impacto ${escapeHtml(item.nivel_impacto)}</span>
+        </div>
+
+        <div class="news-badges-row">
+          <span class="news-pill news-pill--${escapeHtml(item.categoria)}">${escapeHtml(item.categoria_label)}</span>
+          <span class="news-pill news-pill--${escapeHtml(item.tono_impacto)}">${escapeHtml(item.tono_label)}</span>
+        </div>
+
+        <h3 class="news-title">
+          <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a>
+        </h3>
+
+        ${item.summary ? `<p class="news-summary">${escapeHtml(item.summary)}</p>` : ""}
+
+        <div class="news-coins-row" aria-label="Monedas relacionadas">
+          ${coinsHtml}
+        </div>
+
+        <div class="news-impact-box">
+          <div class="news-impact-item">
+            <strong>Cómo afecta a la moneda</strong>
+            <p>${escapeHtml(item.como_afecta_moneda)}</p>
+          </div>
+          <div class="news-impact-item">
+            <strong>Cómo afecta al mercado en general</strong>
+            <p>${escapeHtml(item.como_afecta_mercado)}</p>
+          </div>
+          <div class="news-impact-item news-suggestion-box">
+            <strong>Sugerencia educativa de CriptoFaro</strong>
+            <p>${escapeHtml(item.sugerencia_educativa)}</p>
+          </div>
+        </div>
+
+        <div class="news-card-footer">
+          <a class="news-source-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">
+            Leer fuente original &#8599;
+          </a>
+          <button type="button" class="btn btn-secondary btn-sm news-ask-faro-btn">
+            Consultar a Faro
+          </button>
+        </div>
+      `;
+
+      card.querySelectorAll(".news-coin-chip[data-coin-id]").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          analyzeCoin(chip.getAttribute("data-coin-id"));
+        });
+      });
+
+      card.querySelector(".news-ask-faro-btn").addEventListener("click", () => {
+        const prompt = item.is_political
+          ? "¿Cómo afectan las noticias políticas y económicas a las criptomonedas?"
+          : "¿Cómo afectan las noticias y eventos al mercado cripto?";
+        openFaroDrawer(prompt);
+      });
+
+      els.newsGrid.appendChild(card);
+    });
+  }
+
+  // ==================== CENTRO DE NOTIFICACIONES Y ALERTAS ====================
+  function loadNotificationStorage() {
+    try {
+      const prefsRaw = localStorage.getItem(NOTIF_PREFS_KEY);
+      if (prefsRaw) {
+        state.notifPrefs = { ...state.notifPrefs, ...JSON.parse(prefsRaw) };
+      }
+      const readRaw = localStorage.getItem(NOTIF_READ_KEY);
+      if (readRaw) {
+        const parsed = JSON.parse(readRaw);
+        if (Array.isArray(parsed)) state.readNotifIds = parsed;
+      }
+      const pushedRaw = localStorage.getItem(NOTIF_PUSHED_KEY);
+      if (pushedRaw) {
+        const parsed = JSON.parse(pushedRaw);
+        if (Array.isArray(parsed)) state.pushedNotifIds = parsed;
+      }
+    } catch (_err) {
+      // Ignorar
+    }
+
+    els.prefNotifPolitica.checked = Boolean(state.notifPrefs.politica);
+    els.prefNotifEventos.checked = Boolean(state.notifPrefs.eventos);
+    els.prefNotifHighOnly.checked = Boolean(state.notifPrefs.highOnly);
+    updateNotifPermissionUI();
+  }
+
+  function saveNotificationStorage() {
+    try {
+      localStorage.setItem(NOTIF_PREFS_KEY, JSON.stringify(state.notifPrefs));
+      localStorage.setItem(NOTIF_READ_KEY, JSON.stringify(state.readNotifIds.slice(-80)));
+      localStorage.setItem(NOTIF_PUSHED_KEY, JSON.stringify(state.pushedNotifIds.slice(-80)));
+    } catch (_err) {
+      // Ignorar
+    }
+  }
+
+  function updateNotifPermissionUI() {
+    const supported = typeof window !== "undefined" && "Notification" in window;
+    if (!supported) {
+      els.notifPermStatus.textContent = "Alertas dentro de la app activas (navegador sin push nativo)";
+      els.btnNotifEnable.classList.add("hidden");
+      return;
+    }
+
+    const perm = Notification.permission;
+    if (perm === "granted" && state.notifPrefs.browserEnabled) {
+      els.notifPermStatus.textContent = "Alertas en tu dispositivo: activas";
+      els.btnNotifEnable.textContent = "Pausar alertas";
+      els.btnNotifEnable.className = "btn btn-secondary btn-sm";
+    } else if (perm === "denied") {
+      els.notifPermStatus.textContent = "Alertas bloqueadas en tu navegador (actívalas en ajustes del sitio)";
+      els.btnNotifEnable.textContent = "Bloqueadas";
+      els.btnNotifEnable.disabled = true;
+      els.btnNotifEnable.className = "btn btn-secondary btn-sm";
+    } else {
+      els.notifPermStatus.textContent = "Alertas en tu dispositivo: desactivadas";
+      els.btnNotifEnable.textContent = "Activar alertas";
+      els.btnNotifEnable.disabled = false;
+      els.btnNotifEnable.className = "btn btn-primary btn-sm";
+    }
+  }
+
+  function getMatchingEvents(events) {
+    return (events || []).filter((ev) => {
+      if (state.notifPrefs.highOnly && ev.nivel_impacto !== "ALTO") return false;
+      const isPol = ev.categoria === "politica";
+      if (isPol && !state.notifPrefs.politica) return false;
+      if (!isPol && !state.notifPrefs.eventos) return false;
+      return true;
+    });
+  }
+
+  function showInAppToast(kicker, title, body, onClickAction = null) {
+    els.liveToastKicker.textContent = kicker;
+    els.liveToastTitle.textContent = title;
+    els.liveToastBody.textContent = body;
+    els.liveToast.classList.remove("hidden");
+
+    els.liveToastContent.onclick = () => {
+      hideInAppToast();
+      if (onClickAction) {
+        onClickAction();
+      } else {
+        switchTab("noticias");
+      }
+    };
+
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(hideInAppToast, 6500);
+  }
+
+  function hideInAppToast() {
+    els.liveToast.classList.add("hidden");
+  }
+
+  async function dispatchDeviceNotification(title, body) {
+    if (
+      typeof window === "undefined" ||
+      !("Notification" in window) ||
+      Notification.permission !== "granted" ||
+      !state.notifPrefs.browserEnabled
+    ) {
+      return false;
+    }
+
+    try {
+      if ("serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg && reg.showNotification) {
+          await reg.showNotification(title, {
+            body,
+            icon: "/static/icon-192.png",
+            badge: "/static/icon-192.png",
+            data: { url: "/#noticias" },
+          });
+          return true;
+        }
+      }
+      new Notification(title, { body, icon: "/static/icon-192.png" });
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  async function loadEventsForNotifications(isBackgroundPoll = false) {
+    try {
+      const data = await fetchJson(`/api/eventos?limite=12${isBackgroundPoll ? "&refresh=true" : ""}`);
+      const events = data.events || [];
+      state.eventsList = events;
+
+      const matching = getMatchingEvents(events);
+      const unread = matching.filter((ev) => !state.readNotifIds.includes(ev.id));
+
+      updateNotifBadge(unread.length);
+      renderNotificationList(matching);
+      if (state.newsLoaded) {
+        renderEventsHighlight();
+      }
+
+      // Notificar eventos nuevos (solo en encuestas periódicas o cuando ya había historial previo)
+      if (isBackgroundPoll && matching.length) {
+        const fresh = matching.find((ev) => !state.pushedNotifIds.includes(ev.id));
+        if (fresh) {
+          state.pushedNotifIds.push(fresh.id);
+          saveNotificationStorage();
+          showInAppToast(
+            `${fresh.categoria_label} · Impacto ${fresh.nivel_impacto}`,
+            fresh.title,
+            fresh.sugerencia_educativa
+          );
+          await dispatchDeviceNotification(`CriptoFaro: ${fresh.title}`, fresh.notification_body);
+        }
+      } else if (!state.pushedNotifIds.length && events.length) {
+        // Sembrar los existentes en la primera carga para solo notificar novedades reales después
+        state.pushedNotifIds = events.map((e) => e.id);
+        saveNotificationStorage();
+      }
+    } catch (_err) {
+      // Silencioso en segundo plano
+    }
+  }
+
+  function updateNotifBadge(unreadCount) {
+    if (unreadCount > 0) {
+      els.notifBadge.textContent = unreadCount > 9 ? "9+" : String(unreadCount);
+      els.notifBadge.classList.remove("hidden");
+    } else {
+      els.notifBadge.classList.add("hidden");
+    }
+  }
+
+  function renderNotificationList(events) {
+    els.notifList.innerHTML = "";
+    if (!events.length) {
+      els.notifList.innerHTML = `
+        <div class="notif-item">
+          <p class="notif-item-body">
+            No hay alertas que coincidan con tus filtros actuales. Activa Política/Macro o Eventos Cripto arriba.
+          </p>
+        </div>
+      `;
+      return;
+    }
+
+    events.forEach((ev) => {
+      const isUnread = !state.readNotifIds.includes(ev.id);
+      const item = document.createElement("div");
+      item.className = `notif-item${isUnread ? " is-unread" : ""}`;
+      item.innerHTML = `
+        <div class="notif-item-head">
+          <div class="news-badges-row">
+            <span class="news-pill news-pill--${escapeHtml(ev.categoria)}">${escapeHtml(ev.categoria_label)}</span>
+            <span class="news-pill news-pill--impact-${escapeHtml(ev.nivel_impacto)}">${escapeHtml(ev.nivel_impacto)}</span>
+          </div>
+          <span style="font-size:0.73rem;color:var(--text-muted);">${escapeHtml(ev.time_ago || "")}</span>
+        </div>
+        <h3 class="notif-item-title">${escapeHtml(ev.title)}</h3>
+        <p class="notif-item-body">${escapeHtml(ev.sugerencia_educativa)}</p>
+        <div class="notif-item-actions">
+          ${
+            ev.monedas_afectadas && ev.monedas_afectadas.length
+              ? `<button type="button" class="news-coin-chip" data-coin-id="${escapeHtml(ev.monedas_afectadas[0].id)}">Semáforo ${escapeHtml(ev.monedas_afectadas[0].symbol)} &rarr;</button>`
+              : `<span style="font-size:0.74rem;color:var(--text-muted);">${escapeHtml(ev.source)}</span>`
+          }
+          <button type="button" class="btn btn-secondary btn-sm notif-go-news-btn">Ver en Noticias</button>
+        </div>
+      `;
+
+      const coinBtn = item.querySelector("[data-coin-id]");
+      if (coinBtn) {
+        coinBtn.addEventListener("click", () => {
+          markSingleNotifRead(ev.id);
+          closeNotifDrawer();
+          analyzeCoin(coinBtn.getAttribute("data-coin-id"));
+        });
+      }
+
+      item.querySelector(".notif-go-news-btn").addEventListener("click", () => {
+        markSingleNotifRead(ev.id);
+        closeNotifDrawer();
+        switchTab("noticias");
+      });
+
+      els.notifList.appendChild(item);
+    });
+  }
+
+  function markSingleNotifRead(id) {
+    if (!state.readNotifIds.includes(id)) {
+      state.readNotifIds.push(id);
+      saveNotificationStorage();
+      const matching = getMatchingEvents(state.eventsList);
+      updateNotifBadge(matching.filter((ev) => !state.readNotifIds.includes(ev.id)).length);
+      renderNotificationList(matching);
+    }
+  }
+
+  function markAllNotifsRead() {
+    state.eventsList.forEach((ev) => {
+      if (!state.readNotifIds.includes(ev.id)) {
+        state.readNotifIds.push(ev.id);
+      }
+    });
+    saveNotificationStorage();
+    updateNotifBadge(0);
+    renderNotificationList(getMatchingEvents(state.eventsList));
+  }
+
+  function openNotifDrawer() {
+    if (state.faroOpen) closeFaroDrawer();
+    state.notifOpen = true;
+    els.notifBackdrop.classList.remove("hidden");
+    els.notifDrawer.classList.remove("hidden");
+    els.btnNotifications.setAttribute("aria-expanded", "true");
+    updateNotifPermissionUI();
+    if (!state.eventsList.length) {
+      loadEventsForNotifications(false);
+    }
+  }
+
+  function closeNotifDrawer() {
+    state.notifOpen = false;
+    els.notifBackdrop.classList.add("hidden");
+    els.notifDrawer.classList.add("hidden");
+    els.btnNotifications.setAttribute("aria-expanded", "false");
+  }
+
+  async function toggleDeviceNotifications() {
+    if (!("Notification" in window)) {
+      showInAppToast(
+        "Alertas en la app",
+        "Notificaciones en vivo activas",
+        "Este navegador no admite alertas nativas, pero verás avisos aquí dentro de CriptoFaro."
+      );
+      return;
+    }
+
+    if (Notification.permission === "granted" && state.notifPrefs.browserEnabled) {
+      state.notifPrefs.browserEnabled = false;
+      saveNotificationStorage();
+      updateNotifPermissionUI();
+      showInAppToast("Alertas pausadas", "Notificaciones del dispositivo pausadas", "Puedes reactivarlas cuando quieras.");
+      return;
+    }
+
+    const permission =
+      Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+    if (permission === "granted") {
+      state.notifPrefs.browserEnabled = true;
+      saveNotificationStorage();
+      updateNotifPermissionUI();
+      await dispatchDeviceNotification(
+        "CriptoFaro · Alertas activadas",
+        "Te avisaremos cuando aparezcan eventos cripto y noticias políticas de alto impacto."
+      );
+      showInAppToast(
+        "Alertas activadas",
+        "¡Listo! Ya recibirás avisos de eventos cripto y política",
+        "Puedes elegir qué categorías seguir en el panel de alertas."
+      );
+    } else {
+      updateNotifPermissionUI();
+      showInAppToast(
+        "Permiso no concedido",
+        "Seguirás viendo alertas en la campana",
+        "Si luego deseas alertas del navegador, habilítalas desde el candado de la barra de dirección."
+      );
+    }
+  }
+
+  async function triggerTestNotification() {
+    const sample = state.eventsList[0];
+    const title = sample ? sample.title : "Evento cripto y macro en seguimiento";
+    const body = sample
+      ? sample.sugerencia_educativa
+      : "Así te avisará CriptoFaro cuando salga una noticia política o evento relevante del mercado.";
+
+    showInAppToast(
+      sample ? `${sample.categoria_label} · Impacto ${sample.nivel_impacto}` : "Alerta de prueba",
+      title,
+      body
+    );
+    await dispatchDeviceNotification(`CriptoFaro: ${title}`, body);
+  }
+
   // ==================== PWA (INSTALACIÓN Y SERVICE WORKER) ====================
   function setupPWA() {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {
         // Silencioso si el navegador bloquea SW
+      });
+      navigator.serviceWorker.addEventListener("message", (event) => {
+        if (event.data && event.data.type === "OPEN_NOTICIAS") {
+          switchTab("noticias");
+        }
       });
     }
 
@@ -1386,6 +1976,7 @@
   function bindEvents() {
     els.tabBtnSemaforo.addEventListener("click", () => switchTab("semaforo"));
     els.tabBtnTendencias.addEventListener("click", () => switchTab("tendencias"));
+    els.tabBtnNoticias.addEventListener("click", () => switchTab("noticias"));
     els.tabBtnComparar.addEventListener("click", () => switchTab("comparar"));
 
     els.searchForm.addEventListener("submit", handleSearchSubmit);
@@ -1452,6 +2043,21 @@
       runCompare(currentId, secondId);
     });
 
+    els.btnNewsCurrent.addEventListener("click", () => {
+      const coinName = state.currentCoinAnalysis?.coin?.name || "";
+      state.newsCategory = "todas";
+      state.newsSearchQuery = coinName;
+      els.newsSearchInput.value = coinName;
+      els.newsSearchClear.classList.toggle("hidden", !coinName);
+      document.querySelectorAll(".news-filter-pill").forEach((p) => {
+        p.classList.toggle("is-active", p.getAttribute("data-news-cat") === "todas");
+      });
+      switchTab("noticias");
+      if (state.newsLoaded) {
+        renderFilteredNews();
+      }
+    });
+
     // Bienvenida y perfil
     els.btnOpenGuide.addEventListener("click", () => openGuideModal(false));
     els.welcomeStartGuide.addEventListener("click", () => openGuideModal(true));
@@ -1480,12 +2086,12 @@
       });
     });
 
-    // Radar: filtros y ordenamiento
+    // Radar: filtros y ordenamiento (acotado exclusivamente a #radar-controls)
     els.btnRefreshTrending.addEventListener("click", () => loadTrending(true));
     els.trendingRetryBtn.addEventListener("click", () => loadTrending(true));
-    document.querySelectorAll(".filter-pill").forEach((pill) => {
+    document.querySelectorAll("#radar-controls .filter-pill").forEach((pill) => {
       pill.addEventListener("click", () => {
-        document.querySelectorAll(".filter-pill").forEach((p) => p.classList.remove("is-active"));
+        document.querySelectorAll("#radar-controls .filter-pill").forEach((p) => p.classList.remove("is-active"));
         pill.classList.add("is-active");
         state.radarFilter = pill.getAttribute("data-filter") || "ALL";
         renderFilteredTrending();
@@ -1495,6 +2101,58 @@
       state.radarSort = els.radarSortSelect.value;
       renderFilteredTrending();
     });
+
+    // Noticias: filtros y búsqueda
+    els.btnRefreshNews.addEventListener("click", () => loadNews(true));
+    els.newsRetryBtn.addEventListener("click", () => loadNews(true));
+    els.btnNewsOpenAlerts.addEventListener("click", openNotifDrawer);
+    document.querySelectorAll(".news-filter-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        document.querySelectorAll(".news-filter-pill").forEach((p) => p.classList.remove("is-active"));
+        pill.classList.add("is-active");
+        state.newsCategory = pill.getAttribute("data-news-cat") || "todas";
+        renderFilteredNews();
+      });
+    });
+    els.newsSearchInput.addEventListener("input", () => {
+      state.newsSearchQuery = els.newsSearchInput.value;
+      els.newsSearchClear.classList.toggle("hidden", !state.newsSearchQuery.length);
+      renderFilteredNews();
+    });
+    els.newsSearchClear.addEventListener("click", () => {
+      state.newsSearchQuery = "";
+      els.newsSearchInput.value = "";
+      els.newsSearchClear.classList.add("hidden");
+      renderFilteredNews();
+    });
+
+    // Notificaciones
+    els.btnNotifications.addEventListener("click", () => {
+      if (state.notifOpen) {
+        closeNotifDrawer();
+      } else {
+        openNotifDrawer();
+      }
+    });
+    els.notifCloseBtn.addEventListener("click", closeNotifDrawer);
+    els.notifBackdrop.addEventListener("click", closeNotifDrawer);
+    els.btnNotifMarkRead.addEventListener("click", markAllNotifsRead);
+    els.btnNotifEnable.addEventListener("click", toggleDeviceNotifications);
+    els.btnNotifTest.addEventListener("click", triggerTestNotification);
+    els.liveToastClose.addEventListener("click", hideInAppToast);
+
+    const onPrefChange = () => {
+      state.notifPrefs.politica = els.prefNotifPolitica.checked;
+      state.notifPrefs.eventos = els.prefNotifEventos.checked;
+      state.notifPrefs.highOnly = els.prefNotifHighOnly.checked;
+      saveNotificationStorage();
+      const matching = getMatchingEvents(state.eventsList);
+      updateNotifBadge(matching.filter((ev) => !state.readNotifIds.includes(ev.id)).length);
+      renderNotificationList(matching);
+    };
+    els.prefNotifPolitica.addEventListener("change", onPrefChange);
+    els.prefNotifEventos.addEventListener("change", onPrefChange);
+    els.prefNotifHighOnly.addEventListener("change", onPrefChange);
 
     // Comparador
     els.compareForm.addEventListener("submit", (event) => {
@@ -1517,7 +2175,10 @@
     });
 
     // Faro flotante
-    els.faroFab.addEventListener("click", () => openFaroDrawer());
+    els.faroFab.addEventListener("click", () => {
+      if (state.notifOpen) closeNotifDrawer();
+      openFaroDrawer();
+    });
     els.faroCloseBtn.addEventListener("click", closeFaroDrawer);
     els.faroBackdrop.addEventListener("click", closeFaroDrawer);
     els.faroQTabCoin.addEventListener("click", () => setFaroQuickTab("coin"));
@@ -1536,6 +2197,8 @@
         closeSearchDropdown();
         if (!els.guideModalBackdrop.classList.contains("hidden")) {
           closeGuideModal();
+        } else if (state.notifOpen) {
+          closeNotifDrawer();
         } else if (state.faroOpen) {
           closeFaroDrawer();
         }
@@ -1547,11 +2210,20 @@
     bindEvents();
     bindTooltips();
     renderFaroQuickButtons();
+    loadNotificationStorage();
     setupPWA();
     loadHistory();
+    loadEventsForNotifications(false);
+
+    // Revisar eventos nuevos cada 5 minutos mientras la app está abierta
+    setInterval(() => loadEventsForNotifications(true), 5 * 60 * 1000);
 
     state.profile = loadSavedProfile();
     applyProfileToUI();
+
+    if (window.location.hash === "#noticias") {
+      switchTab("noticias");
+    }
 
     if (!state.profile) {
       openGuideModal(true);
