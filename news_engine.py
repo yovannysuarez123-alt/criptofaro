@@ -30,32 +30,105 @@ NS_CONTENT_ENCODED = "{http://purl.org/rss/1.0/modules/content/}encoded"
 NS_MEDIA_CONTENT = "{http://search.yahoo.com/mrss/}content"
 
 RSS_FEEDS: list[dict[str, str]] = [
-    {
-        "name": "Cointelegraph ES",
-        "url": "https://es.cointelegraph.com/rss",
-        "default_category": "cripto",
-    },
+    # --- Fuentes independientes especializadas en cripto, finanzas y macro ---
     {
         "name": "CriptoInforme",
         "url": "https://www.criptoinforme.com/feed/",
         "default_category": "cripto",
+        "source_tier": "independiente",
+    },
+    {
+        "name": "Crypto-Economy ES",
+        "url": "https://crypto-economy.com/es/feed/",
+        "default_category": "cripto",
+        "source_tier": "independiente",
+    },
+    {
+        "name": "CriptoPasion",
+        "url": "https://criptopasion.com/feed/",
+        "default_category": "cripto",
+        "source_tier": "independiente",
     },
     {
         "name": "DiarioBitcoin",
         "url": "https://www.diariobitcoin.com/feed/",
         "default_category": "cripto",
+        "source_tier": "independiente",
         "filter_relevance": "true",
+    },
+    {
+        "name": "Bitfinanzas",
+        "url": "https://bitfinanzas.com/feed/",
+        "default_category": "cripto",
+        "source_tier": "independiente",
+        "filter_relevance": "true",
+    },
+    {
+        "name": "CriptoTendencia",
+        "url": "https://criptotendencia.com/feed/",
+        "default_category": "cripto",
+        "source_tier": "independiente",
+        "filter_relevance": "true",
+    },
+    {
+        "name": "Territorio Bitcoin",
+        "url": "https://www.territoriobitcoin.com/feed/",
+        "default_category": "cripto",
+        "source_tier": "independiente",
+    },
+    {
+        "name": "Decrypt ES",
+        "url": "https://decrypt.co/es/feed",
+        "default_category": "cripto",
+        "source_tier": "independiente",
+    },
+    {
+        "name": "Observatorio Blockchain",
+        "url": "https://observatorioblockchain.com/feed/",
+        "default_category": "cripto",
+        "source_tier": "independiente",
+        "filter_relevance": "true",
+    },
+    {
+        "name": "DW Economía ES",
+        "url": "https://rss.dw.com/xml/rss-sp-eco",
+        "default_category": "politica",
+        "source_tier": "independiente",
+        "filter_relevance": "true",
+    },
+    # --- Medios especializados de referencia ---
+    {
+        "name": "Cointelegraph ES",
+        "url": "https://es.cointelegraph.com/rss",
+        "default_category": "cripto",
+        "source_tier": "medio",
     },
     {
         "name": "BeInCrypto ES",
         "url": "https://es.beincrypto.com/feed/",
         "default_category": "cripto",
+        "source_tier": "medio",
     },
     {
         "name": "CriptoNoticias",
         "url": "https://www.criptonoticias.com/feed/",
         "default_category": "cripto",
+        "source_tier": "medio",
     },
+    {
+        "name": "Investing Cripto ES",
+        "url": "https://es.investing.com/rss/news_301.rss",
+        "default_category": "cripto",
+        "source_tier": "medio",
+    },
+    {
+        "name": "Investing Macro ES",
+        "url": "https://es.investing.com/rss/news_14.rss",
+        "default_category": "politica",
+        "source_tier": "medio",
+        "filter_relevance": "true",
+    },
+    # --- Agregadores temáticos en español ---
     {
         "name": "Google News · Política y Regulación",
         "url": (
@@ -64,6 +137,7 @@ RSS_FEEDS: list[dict[str, str]] = [
             "+(criptomonedas+OR+bitcoin)&hl=es-419&gl=US&ceid=US:es-419"
         ),
         "default_category": "politica",
+        "source_tier": "agregador",
     },
     {
         "name": "Google News · Macroeconomía",
@@ -73,6 +147,7 @@ RSS_FEEDS: list[dict[str, str]] = [
             "+(mercados+OR+bitcoin)&hl=es-419&gl=US&ceid=US:es-419"
         ),
         "default_category": "politica",
+        "source_tier": "agregador",
     },
     {
         "name": "Google News · Eventos Cripto",
@@ -82,6 +157,7 @@ RSS_FEEDS: list[dict[str, str]] = [
             "&hl=es-419&gl=US&ceid=US:es-419"
         ),
         "default_category": "evento",
+        "source_tier": "agregador",
     },
     {
         "name": "Google News · Mercado Cripto",
@@ -90,40 +166,47 @@ RSS_FEEDS: list[dict[str, str]] = [
             "q=criptomonedas+OR+bitcoin+OR+ethereum+OR+solana+OR+xrp&hl=es-419&gl=US&ceid=US:es-419"
         ),
         "default_category": "cripto",
+        "source_tier": "agregador",
     },
 ]
 
-# Catálogo amplio de 30 criptomonedas detectables en titulares para enlazar al Semáforo y Análisis Técnico
+_SOURCE_TIER_LABELS: dict[str, str] = {
+    "independiente": "Fuente independiente",
+    "medio": "Medio especializado",
+    "agregador": "Prensa y macro",
+}
+
+# Catálogo amplio de 30 criptomonedas detectables (tickers ambiguos en español se evalúan en mayúsculas)
 COIN_PATTERNS: list[dict[str, Any]] = [
     {"id": "bitcoin", "name": "Bitcoin", "symbol": "BTC", "keywords": [r"\bbitcoin\b", r"\bbtc\b"]},
     {"id": "ethereum", "name": "Ethereum", "symbol": "ETH", "keywords": [r"\bethereum\b", r"\bether\b", r"\beth\b"]},
-    {"id": "solana", "name": "Solana", "symbol": "SOL", "keywords": [r"\bsolana\b", r"\bsol\b"]},
+    {"id": "solana", "name": "Solana", "symbol": "SOL", "keywords": [r"\bsolana\b"], "case_tickers": [r"\bSOL\b", r"\$SOL\b"]},
     {"id": "ripple", "name": "XRP", "symbol": "XRP", "keywords": [r"\bxrp\b", r"\bripple\b"]},
     {"id": "binancecoin", "name": "BNB", "symbol": "BNB", "keywords": [r"\bbnb\b", r"\bbinance\b"]},
     {"id": "dogecoin", "name": "Dogecoin", "symbol": "DOGE", "keywords": [r"\bdogecoin\b", r"\bdoge\b"]},
-    {"id": "cardano", "name": "Cardano", "symbol": "ADA", "keywords": [r"\bcardano\b", r"\bada\b"]},
-    {"id": "tron", "name": "TRON", "symbol": "TRX", "keywords": [r"\btron\b", r"\btrx\b"]},
-    {"id": "chainlink", "name": "Chainlink", "symbol": "LINK", "keywords": [r"\bchainlink\b"]},
+    {"id": "cardano", "name": "Cardano", "symbol": "ADA", "keywords": [r"\bcardano\b"], "case_tickers": [r"\bADA\b", r"\$ADA\b"]},
+    {"id": "tron", "name": "TRON", "symbol": "TRX", "keywords": [r"\btrx\b"], "case_tickers": [r"\bTRON\b", r"\bTRX\b"]},
+    {"id": "chainlink", "name": "Chainlink", "symbol": "LINK", "keywords": [r"\bchainlink\b"], "case_tickers": [r"\bLINK\b", r"\$LINK\b"]},
     {"id": "avalanche-2", "name": "Avalanche", "symbol": "AVAX", "keywords": [r"\bavalanche\b", r"\bavax\b"]},
     {"id": "shiba-inu", "name": "Shiba Inu", "symbol": "SHIB", "keywords": [r"\bshiba\b", r"\bshib\b"]},
-    {"id": "the-open-network", "name": "Toncoin", "symbol": "TON", "keywords": [r"\btoncoin\b"]},
-    {"id": "sui", "name": "Sui", "symbol": "SUI", "keywords": [r"\bsui\b"]},
-    {"id": "polkadot", "name": "Polkadot", "symbol": "DOT", "keywords": [r"\bpolkadot\b", r"\bdot\b"]},
+    {"id": "the-open-network", "name": "Toncoin", "symbol": "TON", "keywords": [r"\btoncoin\b"], "case_tickers": [r"\bTON\b", r"\$TON\b"]},
+    {"id": "sui", "name": "Sui", "symbol": "SUI", "keywords": [r"\bsui network\b"], "case_tickers": [r"\bSUI\b", r"\$SUI\b"]},
+    {"id": "polkadot", "name": "Polkadot", "symbol": "DOT", "keywords": [r"\bpolkadot\b"], "case_tickers": [r"\bDOT\b", r"\$DOT\b"]},
     {"id": "litecoin", "name": "Litecoin", "symbol": "LTC", "keywords": [r"\blitecoin\b", r"\bltc\b"]},
     {"id": "stellar", "name": "Stellar", "symbol": "XLM", "keywords": [r"\bstellar\b", r"\bxlm\b"]},
     {"id": "hedera-hashgraph", "name": "Hedera", "symbol": "HBAR", "keywords": [r"\bhedera\b", r"\bhbar\b"]},
-    {"id": "uniswap", "name": "Uniswap", "symbol": "UNI", "keywords": [r"\buniswap\b"]},
-    {"id": "pepe", "name": "Pepe", "symbol": "PEPE", "keywords": [r"\bpepe\b", r"\bmemecoin"]},
-    {"id": "arbitrum", "name": "Arbitrum", "symbol": "ARB", "keywords": [r"\barbitrum\b"]},
-    {"id": "optimism", "name": "Optimism", "symbol": "OP", "keywords": [r"\boptimism\b"]},
-    {"id": "aptos", "name": "Aptos", "symbol": "APT", "keywords": [r"\baptos\b"]},
-    {"id": "near", "name": "NEAR Protocol", "symbol": "NEAR", "keywords": [r"\bnear protocol\b"]},
+    {"id": "uniswap", "name": "Uniswap", "symbol": "UNI", "keywords": [r"\buniswap\b"], "case_tickers": [r"\bUNI\b", r"\$UNI\b"]},
+    {"id": "pepe", "name": "Pepe", "symbol": "PEPE", "keywords": [r"\bmemecoin"], "case_tickers": [r"\bPEPE\b", r"\$PEPE\b"]},
+    {"id": "arbitrum", "name": "Arbitrum", "symbol": "ARB", "keywords": [r"\barbitrum\b"], "case_tickers": [r"\bARB\b", r"\$ARB\b"]},
+    {"id": "optimism", "name": "Optimism", "symbol": "OP", "keywords": [r"\boptimism\b"], "case_tickers": [r"\bOP\b", r"\$OP\b"]},
+    {"id": "aptos", "name": "Aptos", "symbol": "APT", "keywords": [r"\baptos\b"], "case_tickers": [r"\bAPT\b", r"\$APT\b"]},
+    {"id": "near", "name": "NEAR Protocol", "symbol": "NEAR", "keywords": [r"\bnear protocol\b"], "case_tickers": [r"\bNEAR\b", r"\$NEAR\b"]},
     {"id": "aave", "name": "Aave", "symbol": "AAVE", "keywords": [r"\baave\b"]},
     {"id": "zcash", "name": "Zcash", "symbol": "ZEC", "keywords": [r"\bzcash\b", r"\bzec\b"]},
     {"id": "starknet", "name": "Starknet", "symbol": "STRK", "keywords": [r"\bstarknet\b", r"\bstrk\b"]},
     {"id": "bitcoin-cash", "name": "Bitcoin Cash", "symbol": "BCH", "keywords": [r"\bbitcoin cash\b", r"\bbch\b"]},
     {"id": "tether", "name": "Tether", "symbol": "USDT", "keywords": [r"\btether\b", r"\busdt\b"]},
-    {"id": "usd-coin", "name": "USD Coin", "symbol": "USDC", "keywords": [r"\busdc\b", r"\bcircle\b"]},
+    {"id": "usd-coin", "name": "USD Coin", "symbol": "USDC", "keywords": [r"\busdc\b"]},
     {"id": "matic-network", "name": "Polygon", "symbol": "POL", "keywords": [r"\bpolygon\b", r"\bmatic\b"]},
 ]
 
@@ -447,23 +530,24 @@ def _fmt_pct(val: Optional[float]) -> str:
 
 
 def detect_mentioned_coins(text: str) -> list[dict[str, str]]:
-    """Identifica las criptomonedas mencionadas en un titular o cuerpo."""
-    norm = _normalize(text)
+    """Identifica las criptomonedas mencionadas evitando falsos positivos con palabras comunes."""
+    raw = text or ""
+    norm = _normalize(raw)
     found: list[dict[str, str]] = []
     seen_ids: set[str] = set()
     for coin in COIN_PATTERNS:
-        for pattern in coin["keywords"]:
-            if re.search(pattern, norm):
-                if coin["id"] not in seen_ids:
-                    seen_ids.add(coin["id"])
-                    found.append(
-                        {
-                            "id": coin["id"],
-                            "name": coin["name"],
-                            "symbol": coin["symbol"],
-                        }
-                    )
-                break
+        matched = any(re.search(pattern, norm) for pattern in coin.get("keywords", []))
+        if not matched and coin.get("case_tickers"):
+            matched = any(re.search(pattern, raw) for pattern in coin["case_tickers"])
+        if matched and coin["id"] not in seen_ids:
+            seen_ids.add(coin["id"])
+            found.append(
+                {
+                    "id": coin["id"],
+                    "name": coin["name"],
+                    "symbol": coin["symbol"],
+                }
+            )
     return found[:4]
 
 
@@ -923,14 +1007,15 @@ class NewsClient:
                 default_category=feed_cfg["default_category"],
             )
 
-            # Filtrar ruido generalista (p. ej. noticias de Linux/hardware) en feeds mixtos
+            # Filtrar ruido generalista en feeds mixtos (requiere relevancia cripto o macro-financiera global)
             if feed_cfg.get("filter_relevance") == "true":
                 blob_rel = _normalize(f"{title} {summary}")
                 crypto_terms = (
                     "cripto", "crypto", "blockchain", "defi", "stablecoin", "token", "exchange",
-                    "wallet", "billetera", "etf", "mineria", "web3", "altcoin", "memecoin",
-                    "reserva federal", "fed", "tasas de interes", "inflacion", "banco central",
-                    "arancel", "bolsa", "wall street", "mercados financieros", "dolar", "sec",
+                    "wallet", "billetera", "etf", "mineria", "web3", "altcoin", "memecoin", "halving",
+                    "reserva federal", "fed", "tasas de interes", "inflacion", "ipc", "banco central",
+                    "bce", "wall street", "nasdaq", "s&p 500", "mercados financieros", "sec", "cftc",
+                    "mica", "aranceles", "recesion", "bonos del tesoro", "liquidez global",
                 )
                 is_relevant = bool(analysis["monedas_afectadas"]) or any(
                     _has_keyword(blob_rel, t) for t in crypto_terms
@@ -938,6 +1023,7 @@ class NewsClient:
                 if not is_relevant:
                     continue
 
+            source_tier = feed_cfg.get("source_tier", "medio")
             norm_key = re.sub(r"[^a-z0-9]+", "", _normalize(title))[:72]
             item_id = hashlib.sha1(norm_key.encode("utf-8")).hexdigest()[:14]
 
@@ -949,6 +1035,9 @@ class NewsClient:
                     "url": link,
                     "image": lead_image,
                     "source": final_source,
+                    "source_tier": source_tier,
+                    "source_tier_label": _SOURCE_TIER_LABELS.get(source_tier, "Medio especializado"),
+                    "is_independent": source_tier == "independiente",
                     "published_at": pub_dt.isoformat(),
                     "published_ts": pub_dt.timestamp(),
                     "time_ago": _format_time_ago(pub_dt),
@@ -992,9 +1081,19 @@ class NewsClient:
                 if existing is None:
                     deduped[item["id"]] = item
                 else:
-                    if len(item.get("rss_paragraphs", [])) > len(existing.get("rss_paragraphs", [])):
-                        deduped[item["id"]] = item
-                    elif len(item.get("summary", "")) > len(existing.get("summary", "")):
+                    # Preferir versión independiente/directa con más párrafos sobre wrapper de Google News
+                    new_score = (
+                        (20 if item.get("is_independent") else 0)
+                        + len(item.get("rss_paragraphs", [])) * 3
+                        + (2 if item.get("image") else 0)
+                        + (1 if len(item.get("summary", "")) > len(existing.get("summary", "")) else 0)
+                    )
+                    old_score = (
+                        (20 if existing.get("is_independent") else 0)
+                        + len(existing.get("rss_paragraphs", [])) * 3
+                        + (2 if existing.get("image") else 0)
+                    )
+                    if new_score > old_score:
                         deduped[item["id"]] = item
 
         ordered = sorted(
@@ -1020,7 +1119,7 @@ class NewsClient:
         self,
         categoria: str = "todas",
         moneda: Optional[str] = None,
-        limite: int = 40,
+        limite: int = 60,
         force_refresh: bool = False,
     ) -> dict[str, Any]:
         all_items, cached = await self.get_all_news(force_refresh=force_refresh)
@@ -1030,6 +1129,7 @@ class NewsClient:
             "cripto": sum(1 for i in all_items if i["categoria"] == "cripto"),
             "politica": sum(1 for i in all_items if i["categoria"] == "politica" or i["is_political"]),
             "evento": sum(1 for i in all_items if i["categoria"] == "evento" or i["is_event"]),
+            "independientes": sum(1 for i in all_items if i.get("is_independent")),
             "alto_impacto": sum(1 for i in all_items if i["nivel_impacto"] == "ALTO"),
         }
 
@@ -1041,6 +1141,8 @@ class NewsClient:
             filtered = [i for i in filtered if i["categoria"] == "politica" or i["is_political"]]
         elif cat_norm in ("evento", "eventos"):
             filtered = [i for i in filtered if i["categoria"] == "evento" or i["is_event"]]
+        elif cat_norm in ("independiente", "independientes"):
+            filtered = [i for i in filtered if i.get("is_independent")]
         elif cat_norm in ("alto", "alto_impacto"):
             filtered = [i for i in filtered if i["nivel_impacto"] == "ALTO"]
 
@@ -1060,12 +1162,14 @@ class NewsClient:
             if coin_matches:
                 filtered = coin_matches
 
-        safe_limit = max(1, min(limite, 80))
+        safe_limit = max(1, min(limite, 100))
+        sources_list = sorted({i.get("source", "") for i in all_items if i.get("source")})
         return {
             "items": [self._public_news_item(i) for i in filtered[:safe_limit]],
             "count": min(len(filtered), safe_limit),
             "total_available": len(filtered),
             "counts": counts,
+            "sources_count": len(sources_list),
             "cached": cached,
             "disclaimer": EDUCATIONAL_DISCLAIMER,
         }

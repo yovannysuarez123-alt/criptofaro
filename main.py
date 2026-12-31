@@ -400,14 +400,28 @@ async def obtener_mercado_top(
     }
 
 
+@app.get("/api/sentimiento")
+async def obtener_sentimiento_mercado() -> dict[str, Any]:
+    (fg_data, fg_cached), (global_data, global_cached) = await asyncio.gather(
+        market_client.get_fear_and_greed(),
+        market_client.get_global_market_stats(),
+    )
+    return {
+        "fear_and_greed": fg_data,
+        "global_market": global_data,
+        "cached": fg_cached and global_cached,
+        "disclaimer": EDUCATIONAL_DISCLAIMER,
+    }
+
+
 @app.get("/api/noticias")
 async def obtener_noticias(
     categoria: str = Query(
         default="todas",
-        description="todas | cripto | politica | evento | alto_impacto",
+        description="todas | cripto | politica | evento | independientes | alto_impacto",
     ),
     moneda: Optional[str] = Query(default=None, max_length=60, description="Filtrar por moneda o tema"),
-    limite: int = Query(default=50, ge=1, le=80),
+    limite: int = Query(default=60, ge=1, le=100),
     refresh: bool = Query(default=False),
 ) -> dict[str, Any]:
     return await news_client.get_filtered_news(

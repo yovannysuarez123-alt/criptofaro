@@ -17,8 +17,12 @@ from typing import Any, Optional
 
 import httpx
 
+from datetime import datetime, timezone
+
 COINGECKO_BASE_URL = "https://api.coingecko.com/api/v3"
 COINPAPRIKA_TICKERS_URL = "https://api.coinpaprika.com/v1/tickers"
+COINPAPRIKA_GLOBAL_URL = "https://api.coinpaprika.com/v1/global"
+FEAR_GREED_URL = "https://api.alternative.me/fng/"
 DEFAULT_CACHE_TTL_SECONDS = 300  # 5 minutos
 
 # Mapeo directo para monedas populares entre CoinGecko ID y CoinPaprika ID
@@ -42,8 +46,72 @@ _CG_TO_PAPRIKA_ID: dict[str, str] = {
     "stellar": "xlm-stellar",
     "sui": "sui-sui",
     "uniswap": "uni-uniswap",
+    "the-open-network": "ton-toncoin",
     "toncoin": "ton-toncoin",
+    "bitcoin-cash": "bch-bitcoin-cash",
+    "hedera-hashgraph": "hbar-hedera-hashgraph",
+    "aave": "aave-new",
+    "near": "near-near-protocol",
+    "aptos": "apt-aptos",
+    "arbitrum": "arb-arbitrum",
+    "optimism": "op-optimism",
+    "zcash": "zec-zcash",
 }
+
+
+def classify_fear_and_greed(value: int) -> dict[str, str]:
+    """Clasifica determinísticamente el Índice de Miedo y Codicia (0–100) en español serio."""
+    v = max(0, min(100, int(value)))
+    if v <= 24:
+        return {
+            "label": "Miedo Extremo",
+            "zone": "EXTREME_FEAR",
+            "tone": "ROJO",
+            "interpretacion": (
+                "El sentimiento agregado refleja aversión pronunciada al riesgo y pesimismo generalizado. "
+                "En estas fases suelen intensificarse las liquidaciones rápidas y la sensibilidad a titulares macro; "
+                "conviene contrastar liquidez diaria y soportes semanales antes de sacar conclusiones."
+            ),
+        }
+    if v <= 44:
+        return {
+            "label": "Miedo",
+            "zone": "FEAR",
+            "tone": "NARANJA",
+            "interpretacion": (
+                "Predomina la cautela en el mercado y una reducción en el apetito por activos de alta volatilidad. "
+                "Suele acompañar periodos de incertidumbre regulatoria, tasas restrictivas o correcciones recientes."
+            ),
+        }
+    if v <= 55:
+        return {
+            "label": "Neutral",
+            "zone": "NEUTRAL",
+            "tone": "AMARILLO",
+            "interpretacion": (
+                "El sentimiento del mercado se mantiene en zona de equilibrio, sin señales de pánico ni euforia. "
+                "Los movimientos tienden a ser más selectivos y ligados a catalizadores propios de cada activo."
+            ),
+        }
+    if v <= 74:
+        return {
+            "label": "Codicia",
+            "zone": "GREED",
+            "tone": "VERDE",
+            "interpretacion": (
+                "Aumenta el optimismo y el flujo hacia activos de riesgo. Aunque el impulso suele acompañar "
+                "fases expansivas, también crece la exposición a tomas rápidas de liquidez ante cualquier sorpresa."
+            ),
+        }
+    return {
+        "label": "Codicia Extrema",
+        "zone": "EXTREME_GREED",
+        "tone": "VERDE_INTENSO",
+        "interpretacion": (
+            "El entusiasmo del mercado alcanza niveles extremos, habitualmente acompañado de alto apalancamiento "
+            "y rotación acelerada hacia activos emergentes. Históricamente eleva el riesgo de correcciones abruptas."
+        ),
+    }
 
 
 class MarketClientError(Exception):
@@ -616,7 +684,7 @@ class CoinGeckoClient:
         return coins_out, False
 
     async def get_trending_coins(self) -> tuple[list[dict[str, Any]], bool]:
-        """Consulta /search/trending de CoinGecko con caché de 5 min."""
+        """Consulta /search/trending de CoinGecko con caché de 5 min y respaldo en vivo."""
         cache_key = "trending"
         hit, cached_data = self._get_cached(cache_key)
         if hit:
@@ -624,9 +692,47 @@ class CoinGeckoClient:
 
         try:
             payload = await self._request_json("/search/trending")
-        except RateLimitError:
+        except (RateLimitError, MarketClientError):
             if cache_key in self._stale_cache:
                 return self._stale_cache[cache_key], True
+            # Respaldo en vivo: mayores movimientos de 24h con liquidez real en CoinPaprika
+            try:
+                tickers = await self._get_paprika_tickers()
+                reverse_cg = {v: k for k, v in _CG_TO_PAPRIKA_ID.items()}
+                liquid = []
+                for t in tickers:
+                    if not isinstance(t, dict):
+                        continue
+                    rank = t.get("rank") or 99999
+                    usd = (t.get("quotes") or {}).get("USD") or {}
+                    vol = parse_usd_number(usd.get("volume_24h")) or 0
+                    ch24 = parse_usd_number(usd.get("percent_change_24h"))
+                    if 0 < rank <= 250 and vol >= 5_000_000 and ch24 is not None:
+                        liquid.append((abs(ch24), t, usd))
+                liquid.sort(key=lambda pair: pair[0], reverse=True)
+                fallback_trending = []
+                for idx, (_, t, usd) in enumerate(liquid[:15]):
+                    tid = str(t.get("id") or "").lower()
+                    cg_id = reverse_cg.get(tid, _slugify(str(t.get("name") or "")) or tid)
+                    fallback_trending.append(
+                        {
+                            "id": cg_id,
+                            "name": t.get("name") or cg_id,
+                            "symbol": str(t.get("symbol") or "").upper(),
+                            "market_cap_rank": t.get("rank"),
+                            "image": f"https://static.coinpaprika.com/coin/{tid}/logo.png" if tid else "",
+                            "price_usd": parse_usd_number(usd.get("price")),
+                            "market_cap_usd": parse_usd_number(usd.get("market_cap")),
+                            "total_volume_usd": parse_usd_number(usd.get("volume_24h")),
+                            "price_change_percentage_24h": parse_usd_number(usd.get("percent_change_24h")),
+                            "score": idx,
+                        }
+                    )
+                if fallback_trending:
+                    self._set_cached(cache_key, fallback_trending)
+                    return fallback_trending, False
+            except Exception:
+                pass
             raise
 
         raw_coins = payload.get("coins", []) if isinstance(payload, dict) else []
@@ -662,3 +768,174 @@ class CoinGeckoClient:
 
         self._set_cached(cache_key, trending)
         return trending, False
+
+    async def get_fear_and_greed(self) -> tuple[dict[str, Any], bool]:
+        """Obtiene el Índice real de Miedo y Codicia (Alternative.me, caché 10 min)."""
+        cache_key = "fear_greed"
+        hit, cached_data = self._get_cached(cache_key)
+        if hit and isinstance(cached_data, dict):
+            return cached_data, True
+
+        try:
+            async with httpx.AsyncClient(timeout=8.5, headers=self._headers) as client:
+                resp = await client.get(FEAR_GREED_URL, params={"limit": "8", "format": "json"})
+                if resp.status_code == 200:
+                    raw_list = (resp.json() or {}).get("data") or []
+                    if isinstance(raw_list, list) and raw_list:
+                        cur_val = int(round(float(raw_list[0].get("value", 50))))
+                        yest_val = (
+                            int(round(float(raw_list[1].get("value"))))
+                            if len(raw_list) > 1 and raw_list[1].get("value") is not None
+                            else None
+                        )
+                        week_val = (
+                            int(round(float(raw_list[-1].get("value"))))
+                            if len(raw_list) > 2 and raw_list[-1].get("value") is not None
+                            else None
+                        )
+
+                        history: list[dict[str, Any]] = []
+                        for row in reversed(raw_list[:7]):
+                            try:
+                                v = int(round(float(row["value"])))
+                                ts = int(row.get("timestamp") or 0)
+                                dt_lbl = (
+                                    datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%d %b")
+                                    if ts > 0
+                                    else ""
+                                )
+                                history.append(
+                                    {
+                                        "value": v,
+                                        "date_label": dt_lbl,
+                                        "label": classify_fear_and_greed(v)["label"],
+                                    }
+                                )
+                            except Exception:
+                                continue
+
+                        cls = classify_fear_and_greed(cur_val)
+                        ts0 = int(raw_list[0].get("timestamp") or 0)
+                        updated_iso = (
+                            datetime.fromtimestamp(ts0, tz=timezone.utc).isoformat()
+                            if ts0 > 0
+                            else datetime.now(timezone.utc).isoformat()
+                        )
+                        result = {
+                            "value": cur_val,
+                            "label": cls["label"],
+                            "zone": cls["zone"],
+                            "tone": cls["tone"],
+                            "interpretacion": cls["interpretacion"],
+                            "yesterday_value": yest_val,
+                            "week_ago_value": week_val,
+                            "delta_yesterday": (cur_val - yest_val) if yest_val is not None else None,
+                            "delta_7d": (cur_val - week_val) if week_val is not None else None,
+                            "history": history,
+                            "updated_at": updated_iso,
+                            "source": "Alternative.me (Índice Cripto en vivo)",
+                        }
+                        # Caché de 10 minutos para Fear & Greed
+                        self._cache[cache_key] = (time.monotonic() + 600, result)
+                        self._stale_cache[cache_key] = result
+                        return result, False
+        except Exception:
+            pass
+
+        if cache_key in self._stale_cache:
+            return self._stale_cache[cache_key], True
+
+        # Respaldo determinístico real basado en amplitud del Top 50 si Alternative.me no responde
+        try:
+            top_coins, _ = await self.get_top_market_coins(limit=50)
+            changes = [
+                float(c["price_change_percentage_24h"])
+                for c in top_coins
+                if c.get("price_change_percentage_24h") is not None
+            ]
+            if changes:
+                advancing_ratio = sum(1 for ch in changes if ch > 0) / len(changes)
+                avg_ch = sum(changes) / len(changes)
+                computed = int(round(max(5, min(95, 50 + (advancing_ratio - 0.5) * 60 + avg_ch * 3))))
+                cls = classify_fear_and_greed(computed)
+                result = {
+                    "value": computed,
+                    "label": cls["label"],
+                    "zone": cls["zone"],
+                    "tone": cls["tone"],
+                    "interpretacion": cls["interpretacion"],
+                    "yesterday_value": None,
+                    "week_ago_value": None,
+                    "delta_yesterday": None,
+                    "delta_7d": None,
+                    "history": [],
+                    "updated_at": datetime.now(timezone.utc).isoformat(),
+                    "source": "Amplitud de mercado Top 50 (en vivo)",
+                }
+                self._set_cached(cache_key, result)
+                return result, False
+        except Exception:
+            pass
+
+        raise MarketClientError(
+            "No fue posible consultar el Índice de Miedo y Codicia en este momento."
+        )
+
+    async def get_global_market_stats(self) -> tuple[dict[str, Any], bool]:
+        """Obtiene métricas globales del ecosistema cripto (CoinGecko /global con respaldo CoinPaprika)."""
+        cache_key = "global_stats"
+        hit, cached_data = self._get_cached(cache_key)
+        if hit and isinstance(cached_data, dict):
+            return cached_data, True
+
+        try:
+            payload = await self._request_json("/global", retries_on_429=0)
+            data = payload.get("data") if isinstance(payload, dict) else None
+            if isinstance(data, dict):
+                dom = data.get("market_cap_percentage") or {}
+                result = {
+                    "market_cap_usd": parse_usd_number((data.get("total_market_cap") or {}).get("usd")),
+                    "volume_24h_usd": parse_usd_number((data.get("total_volume") or {}).get("usd")),
+                    "market_cap_change_24h": parse_usd_number(data.get("market_cap_change_percentage_24h_usd")),
+                    "btc_dominance": parse_usd_number(dom.get("btc")),
+                    "eth_dominance": parse_usd_number(dom.get("eth")),
+                    "active_cryptocurrencies": data.get("active_cryptocurrencies"),
+                    "source": "CoinGecko",
+                }
+                self._set_cached(cache_key, result)
+                return result, False
+        except Exception:
+            pass
+
+        if cache_key in self._stale_cache:
+            return self._stale_cache[cache_key], True
+
+        # Respaldo real en vivo: CoinPaprika /v1/global
+        try:
+            async with httpx.AsyncClient(timeout=8.0, headers=self._headers) as client:
+                resp = await client.get(COINPAPRIKA_GLOBAL_URL)
+                if resp.status_code == 200:
+                    g = resp.json() or {}
+                    result = {
+                        "market_cap_usd": parse_usd_number(g.get("market_cap_usd")),
+                        "volume_24h_usd": parse_usd_number(g.get("volume_24h_usd")),
+                        "market_cap_change_24h": parse_usd_number(g.get("market_cap_change_24h")),
+                        "btc_dominance": parse_usd_number(g.get("bitcoin_dominance_percentage")),
+                        "eth_dominance": None,
+                        "active_cryptocurrencies": g.get("cryptocurrencies_number"),
+                        "source": "CoinPaprika (en vivo)",
+                    }
+                    self._set_cached(cache_key, result)
+                    return result, False
+        except Exception:
+            pass
+
+        return {
+            "market_cap_usd": None,
+            "volume_24h_usd": None,
+            "market_cap_change_24h": None,
+            "btc_dominance": None,
+            "eth_dominance": None,
+            "active_cryptocurrencies": None,
+            "source": "No disponible",
+        }, False

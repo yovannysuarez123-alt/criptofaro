@@ -21,9 +21,9 @@
   ];
 
   const GENERAL_QUICK_QUESTIONS = [
+    "¿Cómo leer el Índice de Miedo y Codicia?",
     "Impacto político y macro en cripto",
     "Metodología del semáforo de riesgo",
-    "Seguridad y verificación de activos",
     "Glosario de métricas financieras",
   ];
 
@@ -35,6 +35,7 @@
     liquidez: "Liquidez diaria (Vol/Cap)",
     ath: "Máximo histórico (ATH)",
     grafico_7d: "Serie de precio a 7 días",
+    miedo_codicia: "Índice de Miedo y Codicia (0–100)",
   };
 
   const DEFAULT_TOOLTIPS = {
@@ -50,6 +51,8 @@
       "All-Time High: cotización máxima histórica registrada y retroceso porcentual acumulado (drawdown) desde ese nivel.",
     grafico_7d:
       "Evolución real de precios en los últimos 7 días con rango mínimo (soporte semanal) y máximo (resistencia semanal).",
+    miedo_codicia:
+      "Mide el sentimiento emocional agregado del mercado cripto de 0 (Miedo Extremo) a 100 (Codicia Extrema) usando volatilidad, volumen, dominancia y actividad reciente. Es un indicador de contexto, nunca asesoría financiera.",
   };
 
   const state = {
@@ -57,6 +60,7 @@
     activeTab: "semaforo",
     currentCoinAnalysis: null,
     lastRequestedCoinId: null,
+    sentimentLoaded: false,
 
     // Top 50 mercado
     marketLoaded: false,
@@ -74,7 +78,8 @@
     // Noticias & Lector completo
     newsLoaded: false,
     newsItems: [],
-    newsCounts: { todas: 0, cripto: 0, politica: 0, evento: 0, alto_impacto: 0 },
+    newsCounts: { todas: 0, cripto: 0, politica: 0, evento: 0, independientes: 0, alto_impacto: 0 },
+    newsSourcesCount: 0,
     newsCategory: "todas",
     newsSearchQuery: "",
     currentArticle: null,
@@ -137,6 +142,29 @@
     btnInstallPwa: document.getElementById("btn-install-pwa"),
     btnOpenGuide: document.getElementById("btn-open-guide"),
     guideBtnLabel: document.getElementById("guide-btn-label"),
+
+    // Pulso de Mercado: Miedo y Codicia + Global
+    btnAskFaroFg: document.getElementById("btn-ask-faro-fg"),
+    fgGaugeSvg: document.getElementById("fg-gauge-svg"),
+    fgScore: document.getElementById("fg-score"),
+    fgLabel: document.getElementById("fg-label"),
+    fgYesterday: document.getElementById("fg-yesterday"),
+    fgWeek: document.getElementById("fg-week"),
+    fgHistoryBars: document.getElementById("fg-history-bars"),
+    fgInterpretation: document.getElementById("fg-interpretation"),
+    fgSource: document.getElementById("fg-source"),
+    globalSourceTag: document.getElementById("global-source-tag"),
+    globalMcap: document.getElementById("global-mcap"),
+    globalMcapCh: document.getElementById("global-mcap-ch"),
+    globalVol: document.getElementById("global-vol"),
+    globalDomText: document.getElementById("global-dom-text"),
+    globalDomBtc: document.getElementById("global-dom-btc"),
+    globalDomEth: document.getElementById("global-dom-eth"),
+    globalDomAlt: document.getElementById("global-dom-alt"),
+    pulseRiskText: document.getElementById("pulse-risk-text"),
+    pulseRiskGreen: document.getElementById("pulse-risk-green"),
+    pulseRiskYellow: document.getElementById("pulse-risk-yellow"),
+    pulseRiskRed: document.getElementById("pulse-risk-red"),
 
     searchForm: document.getElementById("search-form"),
     searchInput: document.getElementById("coin-search-input"),
@@ -222,11 +250,13 @@
     trendingGrid: document.getElementById("trending-grid"),
 
     // Noticias
+    newsSourcesBadge: document.getElementById("news-sources-badge"),
     btnRefreshNews: document.getElementById("btn-refresh-news"),
     btnNewsOpenAlerts: document.getElementById("btn-news-open-alerts"),
     eventsHighlightWrap: document.getElementById("events-highlight-wrap"),
     eventsHighlightGrid: document.getElementById("events-highlight-grid"),
     newsCountTodas: document.getElementById("news-count-todas"),
+    newsCountIndependientes: document.getElementById("news-count-independientes"),
     newsCountCripto: document.getElementById("news-count-cripto"),
     newsCountPolitica: document.getElementById("news-count-politica"),
     newsCountEvento: document.getElementById("news-count-evento"),
@@ -237,6 +267,7 @@
     newsErrorMsg: document.getElementById("news-error-msg"),
     newsRetryBtn: document.getElementById("news-retry-btn"),
     newsLoading: document.getElementById("news-loading"),
+    newsHeroSlot: document.getElementById("news-hero-slot"),
     newsGrid: document.getElementById("news-grid"),
 
     // Lector completo de artículo + Análisis Técnico
@@ -575,6 +606,155 @@
     }
   }
 
+  // ==================== ÍNDICE DE MIEDO Y CODICIA + PULSO GLOBAL ====================
+  function fearGreedColorFor(value) {
+    const v = Number(value ?? 50);
+    if (v <= 24) return "#f43f5e";
+    if (v <= 44) return "#f97316";
+    if (v <= 55) return "#eab308";
+    if (v <= 74) return "#22c55e";
+    return "#10b981";
+  }
+
+  function polarToCartesian(cx, cy, r, angleDeg) {
+    const rad = (angleDeg * Math.PI) / 180;
+    return {
+      x: cx + r * Math.cos(rad),
+      y: cy - r * Math.sin(rad),
+    };
+  }
+
+  function describeArc(cx, cy, r, startVal, endVal) {
+    const startAngle = 180 - (startVal / 100) * 180;
+    const endAngle = 180 - (endVal / 100) * 180;
+    const start = polarToCartesian(cx, cy, r, startAngle);
+    const end = polarToCartesian(cx, cy, r, endAngle);
+    return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 0 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
+  }
+
+  function renderFearAndGreedGauge(value) {
+    if (!els.fgGaugeSvg) return;
+    const clamped = Math.max(0, Math.min(100, Number(value ?? 50)));
+    const cx = 120;
+    const cy = 114;
+    const r = 88;
+    const segments = [
+      { from: 0, to: 23.5, color: "#f43f5e" },
+      { from: 25, to: 43.5, color: "#f97316" },
+      { from: 45, to: 54.5, color: "#eab308" },
+      { from: 56, to: 73.5, color: "#22c55e" },
+      { from: 75, to: 100, color: "#10b981" },
+    ];
+
+    const angleDeg = 180 - (clamped / 100) * 180;
+    const marker = polarToCartesian(cx, cy, r, angleDeg);
+    const tickInner = polarToCartesian(cx, cy, r - 17, angleDeg);
+    const tickOuter = polarToCartesian(cx, cy, r - 8, angleDeg);
+    const activeColor = fearGreedColorFor(clamped);
+
+    const segPaths = segments
+      .map(
+        (s) =>
+          `<path d="${describeArc(cx, cy, r, s.from, s.to)}" fill="none" stroke="${s.color}" stroke-width="14" stroke-linecap="round" opacity="0.92" />`
+      )
+      .join("");
+
+    els.fgGaugeSvg.innerHTML = `
+      <path d="${describeArc(cx, cy, r, 0, 100)}" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="16" stroke-linecap="round" />
+      ${segPaths}
+      <line x1="${tickInner.x.toFixed(2)}" y1="${tickInner.y.toFixed(2)}" x2="${tickOuter.x.toFixed(2)}" y2="${tickOuter.y.toFixed(2)}" stroke="${activeColor}" stroke-width="2.6" stroke-linecap="round" opacity="0.9" />
+      <circle cx="${marker.x.toFixed(2)}" cy="${marker.y.toFixed(2)}" r="13.5" fill="${activeColor}" opacity="0.22" />
+      <circle cx="${marker.x.toFixed(2)}" cy="${marker.y.toFixed(2)}" r="8" fill="${activeColor}" stroke="var(--bg-card)" stroke-width="3" />
+      <text x="16" y="132" fill="var(--text-muted)" font-size="10" font-family="var(--font-mono)">0</text>
+      <text x="113" y="14" fill="var(--text-muted)" font-size="10" font-family="var(--font-mono)">50</text>
+      <text x="208" y="132" fill="var(--text-muted)" font-size="10" font-family="var(--font-mono)">100</text>
+    `;
+  }
+
+  function formatSignedDelta(delta) {
+    if (delta === null || delta === undefined || Number.isNaN(Number(delta))) return "";
+    const n = Number(delta);
+    const sign = n > 0 ? "+" : "";
+    return ` (${sign}${n})`;
+  }
+
+  async function loadMarketSentiment() {
+    renderFearAndGreedGauge(50);
+    try {
+      const data = await fetchJson("/api/sentimiento");
+      state.sentimentLoaded = true;
+      const fg = data.fear_and_greed;
+      const gm = data.global_market;
+
+      if (fg) {
+        renderFearAndGreedGauge(fg.value);
+        els.fgScore.textContent = String(fg.value);
+        els.fgLabel.textContent = fg.label || "Neutral";
+        els.fgLabel.className = `fg-zone-pill fg-zone--${fg.zone || "NEUTRAL"}`;
+
+        els.fgYesterday.textContent =
+          fg.yesterday_value != null
+            ? `${fg.yesterday_value}${formatSignedDelta(fg.delta_yesterday)}`
+            : "N/D";
+        els.fgWeek.textContent =
+          fg.week_ago_value != null
+            ? `${fg.week_ago_value}${formatSignedDelta(fg.delta_7d)}`
+            : "N/D";
+
+        els.fgInterpretation.textContent = fg.interpretacion || "";
+        els.fgSource.textContent = `Fuente: ${fg.source || "Alternative.me"}`;
+
+        if (els.fgHistoryBars && Array.isArray(fg.history) && fg.history.length) {
+          els.fgHistoryBars.innerHTML = fg.history
+            .slice(-7)
+            .map((pt) => {
+              const pct = Math.max(12, Math.min(100, Number(pt.value || 0)));
+              const col = fearGreedColorFor(pt.value);
+              return `
+                <div class="fg-hbar-col" title="${escapeHtml(pt.date_label)}: ${escapeHtml(pt.value)} (${escapeHtml(pt.label)})">
+                  <span class="fg-hbar-val">${escapeHtml(pt.value)}</span>
+                  <div class="fg-hbar-track">
+                    <div class="fg-hbar-fill" style="height:${pct}%;background:${col};"></div>
+                  </div>
+                  <span class="fg-hbar-day">${escapeHtml((pt.date_label || "").slice(0, 6))}</span>
+                </div>
+              `;
+            })
+            .join("");
+        }
+      }
+
+      if (gm) {
+        els.globalMcap.textContent = formatCompactUSD(gm.market_cap_usd);
+        els.globalVol.textContent = formatCompactUSD(gm.volume_24h_usd);
+        els.globalSourceTag.textContent = gm.source || "En vivo";
+
+        const ch = gm.market_cap_change_24h;
+        els.globalMcapCh.textContent = formatPercentShort(ch);
+        els.globalMcapCh.classList.remove("is-positive", "is-negative");
+        if (ch > 0) els.globalMcapCh.classList.add("is-positive");
+        if (ch < 0) els.globalMcapCh.classList.add("is-negative");
+
+        const btcDom = gm.btc_dominance != null ? Number(gm.btc_dominance) : null;
+        const ethDom = gm.eth_dominance != null ? Number(gm.eth_dominance) : null;
+        if (btcDom !== null) {
+          const ethVal = ethDom !== null ? ethDom : Math.max(0, Math.min(20, 100 - btcDom - 25));
+          const altVal = Math.max(0, 100 - btcDom - ethVal);
+          els.globalDomBtc.style.width = `${btcDom.toFixed(1)}%`;
+          els.globalDomEth.style.width = `${ethVal.toFixed(1)}%`;
+          els.globalDomAlt.style.width = `${altVal.toFixed(1)}%`;
+          els.globalDomText.textContent =
+            ethDom !== null
+              ? `BTC ${btcDom.toFixed(1)}% · ETH ${ethDom.toFixed(1)}%`
+              : `BTC ${btcDom.toFixed(1)}% · Resto ${(100 - btcDom).toFixed(1)}%`;
+        }
+      }
+    } catch (_err) {
+      els.fgInterpretation.textContent =
+        "No fue posible cargar el índice en este instante. Usa Actualizar para reintentar.";
+    }
+  }
+
   // ==================== MERCADO TOP 50 ====================
   async function loadMarketTop50(force = false) {
     if (state.marketLoaded && !force) return;
@@ -613,10 +793,23 @@
 
   function updateMarketCounts() {
     const coins = state.marketCoins || [];
-    els.mktCountALL.textContent = String(coins.length);
-    els.mktCountVERDE.textContent = String(coins.filter((c) => c.risk_color === "VERDE").length);
-    els.mktCountAMARILLO.textContent = String(coins.filter((c) => c.risk_color === "AMARILLO").length);
-    els.mktCountROJO.textContent = String(coins.filter((c) => c.risk_color === "ROJO").length);
+    const total = coins.length;
+    const green = coins.filter((c) => c.risk_color === "VERDE").length;
+    const yellow = coins.filter((c) => c.risk_color === "AMARILLO").length;
+    const red = coins.filter((c) => c.risk_color === "ROJO").length;
+
+    els.mktCountALL.textContent = String(total);
+    els.mktCountVERDE.textContent = String(green);
+    els.mktCountAMARILLO.textContent = String(yellow);
+    els.mktCountROJO.textContent = String(red);
+
+    // Sincronizar barra de distribución de riesgo en el Pulso Global
+    if (total > 0 && els.pulseRiskText) {
+      els.pulseRiskText.textContent = `${green}V · ${yellow}A · ${red}R`;
+      els.pulseRiskGreen.style.width = `${((green / total) * 100).toFixed(1)}%`;
+      els.pulseRiskYellow.style.width = `${((yellow / total) * 100).toFixed(1)}%`;
+      els.pulseRiskRed.style.width = `${((red / total) * 100).toFixed(1)}%`;
+    }
   }
 
   function renderMarketTable() {
@@ -659,19 +852,22 @@
       return;
     }
 
+    const activeCoinId = state.currentCoinAnalysis?.coin?.id || null;
     const frag = document.createDocumentFragment();
     list.forEach((coin) => {
       const row = document.createElement("button");
       row.type = "button";
-      row.className = "market-table-row";
+      row.className = `market-table-row${activeCoinId === coin.id ? " is-selected-row" : ""}`;
+      row.setAttribute("data-row-coin-id", coin.id);
 
       const ch24 = coin.price_change_percentage_24h;
       const ch7 = coin.price_change_percentage_7d;
       const ch24Class = ch24 > 0 ? "is-positive" : ch24 < 0 ? "is-negative" : "";
       const ch7Class = ch7 > 0 ? "is-positive" : ch7 < 0 ? "is-negative" : "";
+      const rankClass = coin.market_cap_rank && coin.market_cap_rank <= 3 ? "mkt-rank mkt-rank--top" : "mkt-rank";
 
       row.innerHTML = `
-        <span class="mkt-rank">${coin.market_cap_rank ? escapeHtml(coin.market_cap_rank) : "—"}</span>
+        <span class="${rankClass}">${coin.market_cap_rank ? escapeHtml(coin.market_cap_rank) : "—"}</span>
         <span class="mkt-asset">
           ${coin.image ? `<img class="mkt-avatar" src="${escapeHtml(coin.image)}" alt="" loading="lazy" />` : `<span class="mkt-avatar" aria-hidden="true"></span>`}
           <span class="mkt-asset-text">
@@ -846,15 +1042,18 @@
     const span = max - min || 1;
     const isUp = prices[prices.length - 1] >= prices[0];
     const stroke = isUp ? "#10b981" : "#f43f5e";
+    const fill = isUp ? "rgba(16,185,129,0.12)" : "rgba(244,63,94,0.12)";
 
     const pts = prices.map((val, idx) => {
       const x = (idx / (prices.length - 1)) * w;
       const y = h - 4 - ((val - min) / span) * (h - 8);
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     });
+    const areaPts = `${pts.join(" ")} ${w},${h} 0,${h}`;
 
     return `
       <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+        <polygon fill="${fill}" points="${areaPts}" />
         <polyline fill="none" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" points="${pts.join(" ")}" />
       </svg>
     `;
@@ -1136,6 +1335,11 @@
     els.resWhatItMeans.textContent = risk.what_it_means;
 
     els.analysisResult.classList.remove("hidden");
+
+    // Marcar fila activa en la tabla Top 50
+    document.querySelectorAll(".market-table-row[data-row-coin-id]").forEach((row) => {
+      row.classList.toggle("is-selected-row", row.getAttribute("data-row-coin-id") === coin.id);
+    });
   }
 
   function setSignedMetric(el, value) {
@@ -1147,18 +1351,22 @@
     }
   }
 
-  // ==================== NOTICIAS + LECTOR COMPLETO + ANÁLISIS TÉCNICO ====================
+  // ==================== NOTICIAS + FUENTES INDEPENDIENTES + LECTOR COMPLETO ====================
   async function loadNews(force = false) {
     els.newsError.classList.add("hidden");
     els.newsLoading.classList.remove("hidden");
-    if (force) els.newsGrid.innerHTML = "";
+    if (force) {
+      els.newsGrid.innerHTML = "";
+      if (els.newsHeroSlot) els.newsHeroSlot.classList.add("hidden");
+    }
 
     try {
-      const url = `/api/noticias?categoria=todas&limite=50${force ? "&refresh=true" : ""}`;
+      const url = `/api/noticias?categoria=todas&limite=100${force ? "&refresh=true" : ""}`;
       const data = await fetchJson(url);
       state.newsLoaded = true;
       state.newsItems = data.items || [];
       state.newsCounts = data.counts || state.newsCounts;
+      state.newsSourcesCount = Number(data.sources_count || 0);
       els.newsLoading.classList.add("hidden");
 
       updateNewsFilterCounts();
@@ -1173,7 +1381,9 @@
 
   function updateNewsFilterCounts() {
     const items = state.newsItems || [];
+    const indCount = items.filter((i) => i.is_independent).length;
     els.newsCountTodas.textContent = String(items.length);
+    if (els.newsCountIndependientes) els.newsCountIndependientes.textContent = String(indCount);
     els.newsCountCripto.textContent = String(items.filter((i) => i.categoria === "cripto").length);
     els.newsCountPolitica.textContent = String(
       items.filter((i) => i.categoria === "politica" || i.is_political).length
@@ -1182,6 +1392,16 @@
       items.filter((i) => i.categoria === "evento" || i.is_event).length
     );
     els.newsCountAlto.textContent = String(items.filter((i) => i.nivel_impacto === "ALTO").length);
+
+    if (els.newsSourcesBadge) {
+      const activeSources = new Set(items.map((i) => i.source).filter(Boolean)).size;
+      const indSources = new Set(items.filter((i) => i.is_independent).map((i) => i.source)).size;
+      const displaySources = Math.max(activeSources, state.newsSourcesCount);
+      if (displaySources > 0) {
+        els.newsSourcesBadge.textContent = `${displaySources} fuentes activas · ${indSources} independientes`;
+        els.newsSourcesBadge.classList.remove("hidden");
+      }
+    }
   }
 
   function renderEventsHighlight() {
@@ -1225,10 +1445,88 @@
     els.eventsHighlightWrap.classList.remove("hidden");
   }
 
+  function renderFeaturedNewsHero(item) {
+    if (!els.newsHeroSlot) return;
+    if (!item) {
+      els.newsHeroSlot.innerHTML = "";
+      els.newsHeroSlot.classList.add("hidden");
+      return;
+    }
+
+    const coinsHtml =
+      item.monedas_afectadas && item.monedas_afectadas.length
+        ? item.monedas_afectadas
+            .slice(0, 4)
+            .map(
+              (c) =>
+                `<button type="button" class="news-coin-chip" data-coin-id="${escapeHtml(c.id)}">${escapeHtml(c.symbol)}</button>`
+            )
+            .join("")
+        : `<span class="news-pill news-pill--MIXTO">Mercado global</span>`;
+
+    const indBadge = item.is_independent
+      ? `<span class="news-pill news-pill--independiente">Fuente independiente</span>`
+      : "";
+
+    els.newsHeroSlot.innerHTML = `
+      <article class="news-hero-card" tabindex="0">
+        <div class="news-hero-media">
+          <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}" onerror="this.closest('.news-hero-media').style.display='none'" />
+          <span class="news-hero-media-tag">${item.has_full_rss ? "Artículo completo + Técnico" : "Destacada"}</span>
+        </div>
+        <div class="news-hero-body">
+          <div class="news-meta-row">
+            <span><strong>${escapeHtml(item.source)}</strong> · ${escapeHtml(item.time_ago || "")}</span>
+            <span class="news-pill news-pill--impact-${escapeHtml(item.nivel_impacto)}">Impacto ${escapeHtml(item.nivel_impacto)}</span>
+          </div>
+          <div class="news-badges-row">
+            ${indBadge}
+            <span class="news-pill news-pill--${escapeHtml(item.categoria)}">${escapeHtml(item.categoria_label)}</span>
+            <span class="news-pill news-pill--${escapeHtml(item.tono_impacto)}">${escapeHtml(item.tono_label)}</span>
+          </div>
+          <h3 class="news-hero-title">${escapeHtml(item.title)}</h3>
+          ${item.summary ? `<p class="news-hero-summary">${escapeHtml(item.summary)}</p>` : ""}
+          <div class="news-coins-row">${coinsHtml}</div>
+          <div class="news-card-footer">
+            <span class="news-read-cta">Leer artículo completo y análisis técnico &rarr;</span>
+            <button type="button" class="btn btn-secondary btn-sm news-ask-faro-btn">Faro</button>
+          </div>
+        </div>
+      </article>
+    `;
+
+    const heroCard = els.newsHeroSlot.querySelector(".news-hero-card");
+    heroCard.addEventListener("click", (event) => {
+      if (event.target.closest(".news-coin-chip") || event.target.closest(".news-ask-faro-btn")) return;
+      openArticleReader(item.id, item);
+    });
+    heroCard.addEventListener("keydown", (event) => {
+      if ((event.key === "Enter" || event.key === " ") && !event.target.closest("button")) {
+        event.preventDefault();
+        openArticleReader(item.id, item);
+      }
+    });
+    heroCard.querySelectorAll(".news-coin-chip[data-coin-id]").forEach((chip) => {
+      chip.addEventListener("click", (e) => {
+        e.stopPropagation();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        analyzeCoin(chip.getAttribute("data-coin-id"));
+      });
+    });
+    heroCard.querySelector(".news-ask-faro-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      openFaroDrawer(item.is_political ? "Impacto político y macro en cripto" : "Cómo afectan las noticias y eventos al mercado cripto");
+    });
+
+    els.newsHeroSlot.classList.remove("hidden");
+  }
+
   function renderFilteredNews() {
     let list = [...state.newsItems];
     const cat = state.newsCategory;
-    if (cat === "cripto") {
+    if (cat === "independientes") {
+      list = list.filter((i) => i.is_independent);
+    } else if (cat === "cripto") {
       list = list.filter((i) => i.categoria === "cripto");
     } else if (cat === "politica") {
       list = list.filter((i) => i.categoria === "politica" || i.is_political);
@@ -1252,18 +1550,44 @@
 
     els.newsGrid.innerHTML = "";
     if (!list.length) {
+      renderFeaturedNewsHero(null);
       els.newsGrid.innerHTML = `
-        <div class="card" style="grid-column: 1 / -1;">
+        <div class="card" style="grid-column: 1 / -1; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
           <p style="margin:0;color:var(--text-muted);">
-            No hay publicaciones que coincidan con este filtro. Cambia a "Todas" o limpia la búsqueda.
+            No hay publicaciones que coincidan con este filtro.
           </p>
+          <button type="button" class="btn btn-secondary btn-sm" id="news-reset-filters-btn">Ver todas las noticias</button>
         </div>
       `;
+      const resetBtn = document.getElementById("news-reset-filters-btn");
+      if (resetBtn) {
+        resetBtn.addEventListener("click", () => {
+          state.newsCategory = "todas";
+          state.newsSearchQuery = "";
+          els.newsSearchInput.value = "";
+          els.newsSearchClear.classList.add("hidden");
+          document.querySelectorAll(".news-filter-pill").forEach((p) => {
+            p.classList.toggle("is-active", p.getAttribute("data-news-cat") === "todas");
+          });
+          renderFilteredNews();
+        });
+      }
       return;
     }
 
+    // Destacar portada editorial si hay noticia ilustrada y no hay filtro de búsqueda textual
+    let heroItem = null;
+    if (!q && list.length >= 3) {
+      heroItem =
+        list.find((i) => i.image && i.has_full_rss && i.nivel_impacto === "ALTO") ||
+        list.find((i) => i.image && i.has_full_rss) ||
+        list.find((i) => i.image);
+    }
+    renderFeaturedNewsHero(heroItem);
+
+    const gridItems = heroItem ? list.filter((i) => i.id !== heroItem.id) : list;
     const frag = document.createDocumentFragment();
-    list.forEach((item) => {
+    gridItems.forEach((item) => {
       const card = document.createElement("article");
       card.className = `news-card news-card--${item.categoria || "cripto"}`;
       card.setAttribute("tabindex", "0");
@@ -1279,6 +1603,10 @@
               .join("")
           : `<span class="news-pill news-pill--MIXTO">Mercado global</span>`;
 
+      const indBadge = item.is_independent
+        ? `<span class="news-pill news-pill--independiente">Independiente</span>`
+        : "";
+
       const mediaHtml = item.image
         ? `<div class="news-card-media"><img src="${escapeHtml(item.image)}" alt="" loading="lazy" onerror="this.parentElement.remove()" /></div>`
         : "";
@@ -1292,6 +1620,7 @@
           </div>
 
           <div class="news-badges-row">
+            ${indBadge}
             <span class="news-pill news-pill--${escapeHtml(item.categoria)}">${escapeHtml(item.categoria_label)}</span>
             <span class="news-pill news-pill--${escapeHtml(item.tono_impacto)}">${escapeHtml(item.tono_label)}</span>
           </div>
@@ -1400,7 +1729,12 @@
   function renderArticleReader(detail) {
     els.articleModalLoading.classList.add("hidden");
 
+    const indBadge = detail.is_independent
+      ? `<span class="news-pill news-pill--independiente">Fuente independiente</span>`
+      : "";
+
     els.articleModalBadges.innerHTML = `
+      ${indBadge}
       <span class="news-pill news-pill--${escapeHtml(detail.categoria || "cripto")}">${escapeHtml(detail.categoria_label || "Mercado Cripto")}</span>
       <span class="news-pill news-pill--${escapeHtml(detail.tono_impacto || "MIXTO")}">${escapeHtml(detail.tono_label || "Sesgo mixto")}</span>
       <span class="news-pill news-pill--impact-${escapeHtml(detail.nivel_impacto || "MEDIO")}">Impacto ${escapeHtml(detail.nivel_impacto || "MEDIO")}</span>
@@ -2559,6 +2893,9 @@
 
     els.btnCloseAnalysis.addEventListener("click", () => {
       els.analysisResult.classList.add("hidden");
+      document.querySelectorAll(".market-table-row.is-selected-row").forEach((r) => {
+        r.classList.remove("is-selected-row");
+      });
     });
 
     els.btnAskFaroCoin.addEventListener("click", () => {
@@ -2588,8 +2925,16 @@
       if (state.newsLoaded) renderFilteredNews();
     });
 
-    // Mercado Top 50
-    els.btnRefreshMarket.addEventListener("click", () => loadMarketTop50(true));
+    // Mercado Top 50 y Pulso de Sentimiento
+    if (els.btnAskFaroFg) {
+      els.btnAskFaroFg.addEventListener("click", () => {
+        openFaroDrawer("¿Cómo leer el Índice de Miedo y Codicia?");
+      });
+    }
+    els.btnRefreshMarket.addEventListener("click", () => {
+      loadMarketTop50(true);
+      loadMarketSentiment();
+    });
     els.marketRetryBtn.addEventListener("click", () => loadMarketTop50(true));
     document.querySelectorAll("#market-risk-filters .market-filter-pill").forEach((pill) => {
       pill.addEventListener("click", () => {
@@ -2773,6 +3118,7 @@
     loadNotificationStorage();
     setupPWA();
     loadHistory();
+    loadMarketSentiment();
     loadMarketTop50(false);
     loadEventsForNotifications(false);
 

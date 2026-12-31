@@ -742,6 +742,42 @@ def answer_question(
             ],
         }
 
+    # 8b. Índice de Miedo y Codicia (Sentimiento de mercado)
+    if any(
+        term in norm
+        for term in (
+            "miedo",
+            "codicia",
+            "fear",
+            "greed",
+            "sentimiento",
+            "euforia",
+            "panico",
+        )
+    ):
+        return {
+            "titulo": "Cómo interpretar el Índice de Miedo y Codicia (0–100)",
+            "respuesta": (
+                "El Índice de Miedo y Codicia resume el estado emocional agregado del mercado cripto "
+                "en una escala de 0 (Miedo Extremo) a 100 (Codicia Extrema), combinando volatilidad, "
+                "momentum/volumen, dominancia de Bitcoin y actividad de mercado."
+            ),
+            "puntos_clave": [
+                "0 a 24 (Miedo Extremo) y 25 a 44 (Miedo): predominan la cautela y la aversión al riesgo, con mayor sensibilidad a noticias negativas y liquidaciones rápidas.",
+                "45 a 55 (Neutral): equilibrio temporal sin presión emocional extrema; el precio suele responder más a catalizadores individuales.",
+                "56 a 74 (Codicia) y 75 a 100 (Codicia Extrema): entusiasmo elevado y apalancamiento creciente; históricamente aumenta la fragilidad ante correcciones bruscas.",
+                "Criterio objetivo: utilízalo como termómetro de contexto junto con la liquidez, el ranking y los niveles técnicos semanales, nunca como señal automática.",
+            ],
+            "recordatorio": (
+                "El sentimiento de mercado puede permanecer en zonas extremas durante semanas; es un indicador descriptivo, no asesoría financiera."
+            ),
+            "sugerencias": [
+                "Metodología del semáforo de riesgo",
+                "Impacto político y macro en cripto",
+                "Glosario de métricas financieras",
+            ],
+        }
+
     # 9. Noticias políticas, macroeconomía y eventos cripto
     if any(
         term in norm

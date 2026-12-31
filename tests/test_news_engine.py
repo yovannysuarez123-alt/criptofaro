@@ -143,3 +143,40 @@ def test_extraccion_parrafos_html_limpia_ruido():
     assert any("volumen institucional" in p for p in paragraphs)
     assert all("cookies" not in p.lower() for p in paragraphs)
     assert all("boletín" not in p.lower() for p in paragraphs)
+
+
+def test_evita_falsos_positivos_de_tickers_en_palabras_comunes():
+    assert detect_mentioned_coins("El sol brilla mientras la op bancaria ajusta tasas") == []
+    found = detect_mentioned_coins("Solana (SOL) y Optimism (OP) aumentan actividad en red")
+    ids = [c["id"] for c in found]
+    assert "solana" in ids
+    assert "optimism" in ids
+
+
+def test_clasificacion_indice_miedo_y_codicia_sin_asesoria():
+    from market_client import classify_fear_and_greed
+
+    cases = [
+        (10, "EXTREME_FEAR", "Miedo Extremo"),
+        (32, "FEAR", "Miedo"),
+        (50, "NEUTRAL", "Neutral"),
+        (64, "GREED", "Codicia"),
+        (88, "EXTREME_GREED", "Codicia Extrema"),
+    ]
+    for val, expected_zone, expected_label in cases:
+        res = classify_fear_and_greed(val)
+        assert res["zone"] == expected_zone
+        assert res["label"] == expected_label
+        text = res["interpretacion"].lower()
+        assert "compra" not in text
+        assert "vende" not in text
+
+
+def test_faro_explica_indice_miedo_y_codicia():
+    ans = answer_question("¿Cómo leer el Índice de Miedo y Codicia?")
+    assert "miedo y codicia" in ans["titulo"].lower()
+    assert len(ans["puntos_clave"]) >= 3
+    combined = " ".join([ans["titulo"], ans["respuesta"], *ans["puntos_clave"]]).lower()
+    assert "compra" not in combined
+    assert "vende" not in combined
+

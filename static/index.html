@@ -170,10 +170,124 @@
           <div>
             <h1>Análisis de riesgo y mercado cripto</h1>
             <p class="hero-subtitle">
-              Consulta cualquier activo por nombre o ticker para evaluar capitalización, volatilidad, liquidez,
-              evolución a 7 días y calificación de riesgo en tiempo real.
+              Pulso en vivo del sentimiento de mercado, métricas globales, Top 50 y evaluación determinística de riesgo por activo.
             </p>
           </div>
+        </div>
+
+        <!-- Bento de Pulso de Mercado: Índice de Miedo y Codicia + Métricas Globales -->
+        <div class="pulse-bento" id="market-pulse-bento" aria-label="Sentimiento y métricas globales del mercado">
+          <!-- Tarjeta 1: Índice de Miedo y Codicia -->
+          <section class="card fg-card" id="fg-card" aria-label="Índice de Miedo y Codicia">
+            <div class="pulse-card-head">
+              <div class="pulse-title-group">
+                <span class="pulse-live-dot" aria-hidden="true"></span>
+                <span class="section-kicker pulse-kicker">Índice de Miedo y Codicia</span>
+                <button type="button" class="tooltip-trigger" data-tooltip-key="miedo_codicia" aria-label="¿Qué es el Índice de Miedo y Codicia?">?</button>
+              </div>
+              <button type="button" class="pulse-link-btn" id="btn-ask-faro-fg">Explicar con Faro &rarr;</button>
+            </div>
+
+            <div class="fg-main-grid">
+              <div class="fg-gauge-wrap">
+                <svg
+                  id="fg-gauge-svg"
+                  class="fg-gauge-svg"
+                  viewBox="0 0 240 138"
+                  role="img"
+                  aria-label="Medidor del Índice de Miedo y Codicia de 0 a 100"
+                ></svg>
+                <div class="fg-gauge-readout">
+                  <strong class="fg-score mono-num" id="fg-score">—</strong>
+                  <span class="fg-zone-pill" id="fg-label">Cargando...</span>
+                </div>
+              </div>
+
+              <div class="fg-details-col">
+                <div class="fg-deltas-row">
+                  <div class="fg-delta-box">
+                    <span>Ayer</span>
+                    <strong class="mono-num" id="fg-yesterday">—</strong>
+                  </div>
+                  <div class="fg-delta-box">
+                    <span>Hace 7 días</span>
+                    <strong class="mono-num" id="fg-week">—</strong>
+                  </div>
+                </div>
+
+                <div class="fg-history-wrap">
+                  <span class="fg-history-caption">Evolución últimos 7 días</span>
+                  <div class="fg-history-bars" id="fg-history-bars"></div>
+                </div>
+
+                <p class="fg-interpretation" id="fg-interpretation">
+                  Consultando sentimiento agregado en tiempo real...
+                </p>
+                <span class="fg-source-caption" id="fg-source">Fuente en vivo</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Tarjeta 2: Pulso Global y Distribución Top 50 -->
+          <section class="card global-pulse-card" id="global-pulse-card" aria-label="Pulso global del mercado cripto">
+            <div class="pulse-card-head">
+              <div class="pulse-title-group">
+                <span class="section-kicker pulse-kicker">Pulso del ecosistema global</span>
+              </div>
+              <span class="pulse-source-tag" id="global-source-tag">En vivo</span>
+            </div>
+
+            <div class="global-kpi-grid">
+              <div class="global-kpi">
+                <span class="global-kpi-label">Cap. global cripto</span>
+                <div class="global-kpi-val-row">
+                  <strong class="mono-num" id="global-mcap">—</strong>
+                  <span class="global-delta-pill mono-num" id="global-mcap-ch">—</span>
+                </div>
+              </div>
+
+              <div class="global-kpi">
+                <span class="global-kpi-label">Volumen global 24h</span>
+                <strong class="mono-num" id="global-vol">—</strong>
+              </div>
+            </div>
+
+            <!-- Barra de dominancia BTC / ETH / Resto -->
+            <div class="pulse-bar-block">
+              <div class="pulse-bar-head">
+                <span>Dominancia de mercado</span>
+                <span class="mono-num" id="global-dom-text">BTC — · ETH —</span>
+              </div>
+              <div class="stacked-bar" aria-label="Distribución de dominancia">
+                <div class="stacked-seg stacked-seg--btc" id="global-dom-btc" style="width: 50%"></div>
+                <div class="stacked-seg stacked-seg--eth" id="global-dom-eth" style="width: 15%"></div>
+                <div class="stacked-seg stacked-seg--alt" id="global-dom-alt" style="width: 35%"></div>
+              </div>
+              <div class="pulse-bar-legend">
+                <span><i class="legend-dot legend-dot--btc"></i>BTC</span>
+                <span><i class="legend-dot legend-dot--eth"></i>ETH</span>
+                <span><i class="legend-dot legend-dot--alt"></i>Otras</span>
+              </div>
+            </div>
+
+            <!-- Distribución de riesgo del Top 50 en vivo -->
+            <div class="pulse-bar-block">
+              <div class="pulse-bar-head">
+                <span>Semáforo Top 50 en vivo</span>
+                <span class="mono-num" id="pulse-risk-text">Cargando...</span>
+              </div>
+              <div class="stacked-bar" aria-label="Distribución de riesgo del Top 50">
+                <div class="stacked-seg stacked-seg--green" id="pulse-risk-green" style="width: 60%"></div>
+                <div class="stacked-seg stacked-seg--yellow" id="pulse-risk-yellow" style="width: 30%"></div>
+                <div class="stacked-seg stacked-seg--red" id="pulse-risk-red" style="width: 10%"></div>
+              </div>
+              <div class="pulse-bar-legend">
+                <span><i class="dot dot--VERDE"></i>Moderado</span>
+                <span><i class="dot dot--AMARILLO"></i>Precaución</span>
+                <span><i class="dot dot--ROJO"></i>Muy alto</span>
+              </div>
+            </div>
+          </section>
         </div>
 
         <!-- Buscador inteligente -->
@@ -502,9 +616,12 @@
     <section id="panel-noticias" class="tab-panel" aria-labelledby="tab-btn-noticias">
       <div class="section-head">
         <div>
-          <h2>Noticias Cripto, Política y Macroeconomía</h2>
+          <div class="news-title-head-row">
+            <h2>Noticias Cripto, Política y Macroeconomía</h2>
+            <span class="sources-pill hidden" id="news-sources-badge">— fuentes activas</span>
+          </div>
           <p class="section-sub">
-            Toca cualquier publicación para leer el artículo completo junto con su análisis técnico en tiempo real (tendencia, soportes, resistencias y liquidez).
+            Cobertura ampliada con medios independientes y especializados en español. Toca cualquier publicación para leer el artículo completo con su análisis técnico en tiempo real.
           </p>
         </div>
         <div class="news-header-actions">
@@ -532,6 +649,9 @@
           <button type="button" class="filter-pill news-filter-pill is-active" data-news-cat="todas" id="news-filter-todas">
             Todas <span class="filter-count" id="news-count-todas">0</span>
           </button>
+          <button type="button" class="filter-pill news-filter-pill filter-pill--IND" data-news-cat="independientes" id="news-filter-independientes">
+            Fuentes independientes <span class="filter-count" id="news-count-independientes">0</span>
+          </button>
           <button type="button" class="filter-pill news-filter-pill" data-news-cat="cripto" id="news-filter-cripto">
             Mercado Cripto <span class="filter-count" id="news-count-cripto">0</span>
           </button>
@@ -552,7 +672,7 @@
             type="text"
             id="news-search-input"
             class="compact-input"
-            placeholder="Filtrar por activo o tema (BTC, Fed, ETF...)"
+            placeholder="Filtrar por activo, fuente o tema..."
           />
           <button type="button" id="news-search-clear" class="news-search-clear hidden" aria-label="Limpiar filtro">&times;</button>
         </div>
@@ -569,10 +689,13 @@
       <div id="news-loading" class="card loading-card hidden" aria-live="polite">
         <div class="loading-spinner" aria-hidden="true"></div>
         <div>
-          <p class="loading-title">Agregando publicaciones cripto y macroeconómicas...</p>
+          <p class="loading-title">Agregando publicaciones independientes, cripto y macroeconómicas...</p>
           <p class="loading-subtitle">Procesando impacto por activo, sesgo y relevancia de mercado.</p>
         </div>
       </div>
+
+      <!-- Noticia destacada de portada editorial -->
+      <div id="news-hero-slot" class="news-hero-slot hidden"></div>
 
       <div id="news-grid" class="news-grid"></div>
     </section>
