@@ -35,7 +35,8 @@ from risk_engine import (
 )
 
 BASE_DIR = Path(__file__).resolve().parent
-STATIC_DIR = BASE_DIR / "static"
+PUBLIC_DIR = BASE_DIR / "public"
+STATIC_DIR = PUBLIC_DIR / "static"
 
 TRENDING_WARNING = (
     "Estar en tendencia significa que mucha gente está buscando o moviendo esta moneda "
@@ -55,7 +56,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="CriptoFaro",
     description="Aplicación web educativa gratuita de Semáforo de Riesgo, Radar de Tendencias y Comparador Cripto.",
-    version="1.1.0",
+    version="2.0.0",
     lifespan=lifespan,
 )
 
@@ -158,9 +159,9 @@ def _build_analysis_payload(coin_details: dict[str, Any], cached: bool) -> dict[
 # ---------------------------------------------------------------------------
 @app.get("/", include_in_schema=False)
 async def serve_index() -> FileResponse:
-    index_path = STATIC_DIR / "index.html"
+    index_path = PUBLIC_DIR / "index.html"
     if not index_path.exists():
-        raise HTTPException(status_code=500, detail="No se encontró static/index.html.")
+        raise HTTPException(status_code=500, detail="No se encontró public/index.html.")
     return FileResponse(str(index_path))
 
 
@@ -171,7 +172,7 @@ async def health_check() -> dict[str, str]:
 
 @app.get("/manifest.webmanifest", include_in_schema=False)
 async def serve_manifest() -> FileResponse:
-    manifest_path = STATIC_DIR / "manifest.webmanifest"
+    manifest_path = PUBLIC_DIR / "manifest.webmanifest"
     if not manifest_path.exists():
         raise HTTPException(status_code=404, detail="Manifest no encontrado.")
     return FileResponse(str(manifest_path), media_type="application/manifest+json")
@@ -179,7 +180,7 @@ async def serve_manifest() -> FileResponse:
 
 @app.get("/sw.js", include_in_schema=False)
 async def serve_service_worker() -> FileResponse:
-    sw_path = STATIC_DIR / "sw.js"
+    sw_path = PUBLIC_DIR / "sw.js"
     if not sw_path.exists():
         raise HTTPException(status_code=404, detail="Service worker no encontrado.")
     return FileResponse(
